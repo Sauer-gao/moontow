@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>月亮牵船 Moontow</title>
+<meta name="description" content="你是月亮。牵着潮水，把海上的纸船带回家。You are the moon. Tow the paper boats home.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101a44'/%3E%3Cpath d='M20 5a11 11 0 1 0 7 16A9 9 0 0 1 20 5Z' fill='%23ffe9b0'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#f3ead6;--dim:#aeb9da;--warm:#ffc873;--night:#0c1434;--serif:"LXGW WenKai","STKaiti","KaiTi","Kaiti SC",Georgia,"Songti SC",serif;--sans:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#0a1030;color:var(--ink);font:16px/1.6 var(--sans);-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#view{position:fixed;inset:0;display:block;cursor:grab}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}.playing #hud{opacity:1}
+#nname{position:absolute;left:22px;top:14px;font:24px/1.4 var(--serif);text-shadow:0 2px 10px #0a1030}
+#goal{position:absolute;left:22px;top:50px;display:flex;gap:16px;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}#goal b{color:var(--ink);font-weight:600;margin-left:6px}#goal svg{width:14px;height:14px;fill:var(--warm);vertical-align:-1px}
+#mid{position:absolute;left:50%;top:18px;width:min(36vw,520px);transform:translateX(-50%)}#dots{position:relative;height:16px}#dots:before{content:"";position:absolute;left:0;right:0;top:7px;height:2px;background:rgba(200,214,250,.35)}#dots i{position:absolute;top:8px;transform:translate(-50%,-50%);border-radius:50%}
+#dmoon{width:15px;height:15px;background:#fff6dc;box-shadow:0 0 12px #cfe0ff}.db{width:9px;height:9px;background:#ff9d58;box-shadow:0 0 8px #ff9d58;z-index:1}.db.nap{opacity:.5}.db.weak{background:#ff5f52}.db.sunk{background:#56608c;box-shadow:none}.db.home{background:#ffe5a6}#dots #dgate{width:4px;height:18px;border-radius:1px;background:var(--warm)}
+#time{display:flex;align-items:center;gap:10px;margin-top:4px;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}#time div{flex:1;height:3px;background:rgba(200,214,250,.2);border-radius:2px;overflow:hidden}#bar{display:block;height:100%;background:#cfdcff;transform-origin:left}#time.late{color:#ffb38a}#time.late #bar{background:#ff9d6b}
+#btns{position:absolute;right:16px;top:12px;display:flex;gap:6px;pointer-events:auto}#btns button{min-width:44px;height:44px;padding:0 8px;border-radius:22px;color:var(--ink);background:rgba(14,22,58,.45);font-size:14px}#btns button:hover{background:rgba(40,56,110,.7)}#btns svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}#bsound.off .wv{display:none}#bsound:not(.off) .x{display:none}
+body:not(.playing) #hud{opacity:1}body:not(.playing) #hud>:not(#btns){opacity:0}body:not(.playing) #bpause,body:not(.playing) #bagain{display:none}
+#hint{position:absolute;left:50%;bottom:5vh;transform:translate(-50%,8px);width:max-content;max-width:min(760px,92vw);padding:9px 24px;border-radius:26px;background:rgba(10,17,48,.72);font-size:19px;text-align:center;text-wrap:balance;opacity:0;transition:.35s}#hint.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:absolute;left:50%;top:72vh;transform:translateX(-50%);font:30px var(--serif);opacity:0;transition:opacity .4s;text-shadow:0 2px 14px #0a1030}#toast.on{opacity:1}
+#card{position:absolute;left:50%;top:75vh;transform:translate(-50%,-50%);text-align:center;opacity:0;width:90vw;text-shadow:0 2px 18px #0a1030,0 0 4px #0a1030}#card.go{animation:card 4.2s ease both}@keyframes card{0%{opacity:0;letter-spacing:.2em}14%,72%{opacity:1;letter-spacing:.04em}100%{opacity:0}}#cardn{font:44px/1.3 var(--serif)}#cardl{font:22px/1.7 var(--serif)}#cardr{color:var(--warm);font-size:16px;letter-spacing:0}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s,visibility .45s;text-align:center;padding:20px}.panel.on{opacity:1;visibility:visible}.panel.on button{pointer-events:auto}#result.on,#pause.on,#pick.on,#end.on{pointer-events:auto;background:radial-gradient(ellipse at center,rgba(9,15,44,.82),rgba(9,15,44,.42))}
+h1{font:400 clamp(46px,min(10.5vh,17vw),112px)/1.15 var(--serif);letter-spacing:.1em;margin-right:-.1em;text-shadow:0 4px 30px rgba(10,16,48,.9)}:lang(en) h1{letter-spacing:.02em}h2{font:400 42px/1.3 var(--serif);margin-bottom:12px}#title{justify-content:flex-start;padding:36vh 20px 10vh}#title .row{margin-top:auto}#title p{font:22px/1.6 var(--serif);text-shadow:0 2px 14px #0a1030}#title small{color:var(--dim);font-size:15px;margin-top:16px;text-shadow:0 1px 8px #0a1030}
+.main,.ghost{min-height:50px;padding:8px 32px;border-radius:27px;font-size:19px;margin:6px}.main{background:var(--warm);color:#3a2230;font-weight:600}.main:hover{background:#ffdb9c}.ghost{border:1.5px solid rgba(214,224,255,.45);background:rgba(14,22,58,.4)}.ghost:hover{border-color:var(--ink)}.row{align-items:center;display:flex;flex-wrap:wrap;justify-content:center;margin-top:16px}
+#rrows{list-style:none;padding:0;width:min(340px,86vw)}#rrows li{display:flex;align-items:center;gap:14px;padding:7px 4px;font-size:18px;color:var(--dim)}#rrows li.yes{color:var(--ink)}#rrows span{flex:1;text-align:left}#rrows b{font-variant-numeric:tabular-nums}#rrows svg{width:26px;height:26px}svg path{fill:none;stroke:#7d8abb;stroke-width:2}svg.lit path{fill:var(--warm);stroke:var(--warm)}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,156px));gap:12px}.nightb{padding:12px 6px;border-radius:16px;background:rgba(24,36,84,.6);display:flex;flex-direction:column;align-items:center;line-height:1.4}.nightb:hover:enabled{background:rgba(54,72,136,.8)}.nightb:disabled{opacity:.38;cursor:default}.nightb canvas{width:62px;height:62px}.nightb b{font:21px/1.4 var(--serif)}.nightb span{font-size:14px;color:var(--dim)}.nightb svg{width:16px;height:16px;margin:3px 1px 0}
+#end{justify-content:flex-end;padding-bottom:5vh}#end h2{text-shadow:0 2px 14px #0a1030;margin-bottom:0}#end.on{background:none}#end p{font:24px/1.7 var(--serif);text-shadow:0 2px 14px #0a1030}#estat{color:var(--warm);margin-top:6px}#end small{color:var(--dim);font-size:14px;text-shadow:0 1px 8px #0a1030}
+@media(max-width:700px){.playing #blang{display:none}#nname{font-size:18px;left:12px}#goal{left:12px;top:40px}#mid{top:66px;width:62vw}#btns{right:8px;top:8px}#btns button{min-width:44px}#hint{font-size:16px;padding:8px 16px}#cardn{font-size:32px}#cardl{font-size:18px}#title p{font-size:18px}h2{font-size:32px}#grid{grid-template-columns:repeat(4,1fr);gap:6px;width:100%}.nightb b{font-size:16px}.nightb canvas{width:42px;height:42px}}
+@media(orientation:portrait){#title{padding-top:12vh}}
+@media(max-height:560px){#mid{top:10px}#nname{font-size:18px}#goal{top:40px}#hint{bottom:3vh;font-size:15px}h2{font-size:28px;margin-bottom:4px}h1{font-size:46px}#title{padding:34vh 20px 4vh}#title p{font-size:17px}#title small{margin-top:6px}.nightb{padding:5px}.nightb canvas{width:36px;height:36px}#rrows li{padding:2px 4px;font-size:16px}.main,.ghost{min-height:44px;padding:4px 24px;font-size:16px}.row{margin-top:8px}#title .row{margin-top:auto}}
+@media(max-width:700px) and (max-height:560px){#mid{top:62px}}
+#fx{position:fixed;inset:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="fx"></div>
+<div id="hud">
+  <div id="nname"></div>
+  <div id="goal"><span><span data-t="home"></span><b id="homes">0/1</b></span><span><svg viewBox="-20 -20 40 40"><path d="M0-17 4.5-4.5 17 0 4.5 4.5 0 17-4.5 4.5-17 0-4.5-4.5Z" style="fill:#ffc873;stroke:none"/></svg><b id="shards">0/3</b></span></div>
+  <div id="mid"><div id="dots"></div><div id="time"><span data-t="dawn"></span><div><i id="bar"></i></div><span id="clock"></span></div></div>
+  <div id="btns">
+    <button id="blang" data-t="lang"></button>
+    <button id="bsound"><svg viewBox="0 0 24 24"><path style="stroke:currentColor" d="M4 9v6h4l5 4V5L8 9Z"/><path class="wv" style="stroke:currentColor" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/><path class="x" style="stroke:currentColor" d="m17 9 5 6m0-6-5 6"/></svg></button>
+    <button id="bagain"><svg viewBox="0 0 24 24"><path style="stroke:currentColor" d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></svg></button>
+    <button id="bpause"><svg viewBox="0 0 24 24"><path style="stroke:currentColor" d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="card"><div id="cardn"></div><div id="cardl"></div><div id="cardr"></div></div>
+  <div id="toast"></div><div id="hint" role="status"></div>
+</div>
+<section class="panel" id="title"><h1 data-t="title"></h1><p data-t="sub"></p><div class="row"><button class="main" id="begin"></button><button class="ghost" id="tpick" data-t="pick"></button></div><small data-t="ctl"></small></section>
+<section class="panel" id="result"><h2 id="rtitle"></h2><ul id="rrows"></ul><div class="row"><button class="main" id="rnext" data-t="next"></button><button class="ghost" id="ragain" data-t="again"></button><button class="ghost" id="rpick" data-t="menu"></button></div></section>
+<section class="panel" id="pause"><h2 data-t="paused"></h2><div class="row"><button class="main" id="pcont" data-t="cont"></button><button class="ghost" id="pagain" data-t="again"></button><button class="ghost" id="ppick" data-t="menu"></button></div></section>
+<section class="panel" id="pick"><h2 data-t="nights"></h2><div id="grid"></div></section>
+<section class="panel" id="end"><h2 id="etitle"></h2><p id="eline"></p><p id="estat"></p><small data-t="made"></small><div class="row"><button class="main" id="ereplay" data-t="replay"></button><button class="ghost" id="epick" data-t="menu"></button></div></section>
+<script>
+/* 物理核心：不碰画面和声音，浏览器和 Node 都能跑。
+   坐标：x 向右（像素）；高度 h 以平静海面为 0，向上为正；月亮的 y 是屏幕坐标，向下为正。 */
+(function (G) {
+  const MT = G.MT = G.MT || {};
+  const SEA = 600, FLOOR = -250, DX = 10, PAD = 500;
+  const MOON_TOP = 115, MOON_LOW = 385, MOON_R = 46;
+  const DRAFT = 14, MAST = 56, HALF = 24, HP = 3;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const smooth = t => t * t * (3 - 2 * t);
+
+  class Sim {
+    constructor(level) {
+      const L = this.L = level;
+      this.W = L.w; this.t = 0; this.clock = 0; this.running = false;
+      this.n = Math.ceil((L.w + PAD * 2) / DX) + 1;
+      this.h = new Float32Array(this.n); this.v = new Float32Array(this.n);
+      this.g = new Float32Array(this.n); this.gt = new Uint8Array(this.n);
+      for (let i = 0; i < this.n; i++) {
+        const x = i * DX - PAD;
+        let best = FLOOR + 16 * Math.sin(x * 0.006 + 1) + 9 * Math.sin(x * 0.017), type = 0;
+        for (const f of L.land) {
+          const k = clamp(1 - (Math.abs(x - f.x) - f.flat) / f.slope, 0, 1);
+          if (k <= 0) continue;
+          const y = FLOOR + (f.h - FLOOR) * smooth(k);
+          if (y > best) { best = y; type = f.t === 'rock' ? 2 : 1; }
+        }
+        this.g[i] = best; this.gt[i] = type;
+      }
+      this.moon = { x: L.moon ? L.moon[0] : L.boats[0].x, y: L.moon ? L.moon[1] : 230, vx: 0, vy: 0 };
+      this.low = 0; this.occ = 0; this.A = 0; this.sigma = 260; this.pull = 0;
+      this.boats = L.boats.map((b, i) => ({ i, kind: b.kind, x: b.x, vx: 0, h: 0, vh: 0, hp: HP, state: 'sea', cd: 0, crush: 0, whirl: 0, tilt: 0, air: false, grounded: false, gust: 0, t: 0, slot: 0, woke: !b.asleep && b.x < 700, x0: b.x }));
+      this.stars = L.stars.map(s => ({ x: s[0], y: s[1], got: false }));
+      this.clouds = (L.clouds || []).map(c => ({ ...c, cx: c.x }));
+      this.whales = (L.whales || []).map(w => ({ ...w, phase: 0, burst: 0 }));
+      this.windNow = 0; this.windWarn = 0;
+      this.home = 0; this.sunk = 0; this.starCount = 0; this.result = null; this.events = [];
+      for (let k = 0; k < 90; k++) this.water(1 / 60);
+      for (const b of this.boats) { b.h = Math.max(this.height(b.x), this.groundNear(b.x) + DRAFT); }
+    }
+    emit(type, o) { this.events.push(Object.assign({ type }, o)); }
+    drain() { const e = this.events; this.events = []; return e; }
+    lerpArr(a, x) { const p = clamp((x + PAD) / DX, 0, this.n - 1.001), i = p | 0, f = p - i; return a[i] * (1 - f) + a[i + 1] * f; }
+    ground(x) { return this.lerpArr(this.g, x); }
+    groundType(x) { return this.gt[clamp(Math.round((x + PAD) / DX), 0, this.n - 1)]; }
+    groundNear(x) { return Math.max(this.ground(x - 14), this.ground(x), this.ground(x + 14)); }
+    ripple(x) { return 2.4 * Math.sin(x * 0.021 + this.t * 1.7) + 1.6 * Math.sin(x * 0.043 - this.t * 2.3); }
+    height(x) { return this.lerpArr(this.h, x) + this.ripple(x); }
+    /* 月亮在 mx、低度 low 时，x 处的潮高（稳定后）。给机器人和提示用。 */
+    static tideAt(d, low) { const A = 22 + 128 * low, s = 300 - 70 * low; return A * (Math.exp(-0.5 * (d / s) ** 2) - 0.12); }
+
+    water(dt) {
+      const L = this.L, m = this.moon, n = this.n, h = this.h, v = this.v;
+      this.low = clamp((m.y - MOON_TOP) / (MOON_LOW - MOON_TOP), 0, 1);
+      const force = 1 - 0.85 * this.occ;
+      this.A = (22 + 128 * this.low) * force; this.sigma = 300 - 70 * this.low;
+      this.pull = (0.42 + 0.58 * this.low) * force;
+      const c2 = 260 * 260 / (DX * DX);
+      const inv = 1 / this.sigma;
+      for (let i = 1; i < n - 1; i++) {
+        const x = i * DX - PAD, d = (x - m.x) * inv;
+        let eq = this.A * ((d > -4 && d < 4 ? Math.exp(-0.5 * d * d) : 0) - 0.12);
+        if (L.whirls) for (const w of L.whirls) { const q = (x - w.x) / 46; if (q > -3 && q < 3) eq -= 46 * (w.k || 0) * Math.exp(-0.5 * q * q); }
+        if (L.whales) for (const w of this.whales) if (w.burst > 0) { const q = (x - w.x) / 60; if (q > -3 && q < 3) eq += 120 * Math.exp(-0.5 * q * q); }
+        v[i] += (14 * (eq - h[i]) + c2 * (h[i - 1] + h[i + 1] - 2 * h[i]) - 3.2 * v[i]) * dt;
+      }
+      for (let i = 1; i < n - 1; i++) h[i] += v[i] * dt;
+      h[0] = h[1]; h[n - 1] = h[n - 2];
+    }
+
+    wallAt(x) { return this.L.land.some(f => f.h > 120 && Math.abs(f.x - x) < f.flat + f.slope); }
+    hurt(b, why) {
+      if (b.cd > 0 || b.state !== 'sea') return;
+      b.hp--; b.cd = 1.1; this.emit('hit', { x: b.x, h: b.h, b, why });
+      if (b.hp <= 0) { b.state = 'sunk'; b.t = 0; this.sunk++; this.emit('sink', { x: b.x, h: b.h, b }); }
+    }
+
+    step(dt, target) {
+      const L = this.L, m = this.moon; this.t += dt;
+      if (this.running && !this.result) this.clock += dt;
+      // 月亮跟手
+      const ox = m.x, oy = m.y, k = 1 - Math.exp(-dt * 9), max = 1150 * dt;
+      let mx = (clamp(target.x, 0, this.W) - m.x) * k, my = (clamp(target.y, MOON_TOP, MOON_LOW) - m.y) * k;
+      const len = Math.hypot(mx, my); if (len > max) { mx *= max / len; my *= max / len; }
+      m.x += mx; m.y += my; m.vx = (m.x - ox) / dt; m.vy = (m.y - oy) / dt;
+      // 云
+      this.occ = 0;
+      for (const c of this.clouds) {
+        c.cx = c.x + Math.sin(this.t * c.speed + (c.ph || 0)) * c.range;
+        const q = Math.hypot((m.x - c.cx) / (c.rx + 10), (m.y - c.y) / (c.ry + 14));
+        this.occ = Math.max(this.occ, clamp((1.12 - q) / 0.35, 0, 1));
+      }
+      // 风
+      this.windNow = 0; this.windWarn = 0;
+      if (L.wind) {
+        const w = L.wind, p = (this.clock + (w.off || 0)) % w.period;
+        if (p < 1.3) this.windWarn = p / 1.3;
+        else if (p < 1.3 + w.dur) { const q = (p - 1.3) / w.dur; this.windNow = Math.min(1, Math.min(q, 1 - q) * 6); if (!this.windOn) this.emit('wind', {}); }
+        this.windOn = this.windNow > 0;
+      }
+      // 漩涡：涨潮会盖住它
+      if (L.whirls) for (const w of L.whirls) {
+        const tide = this.A * (Math.exp(-0.5 * ((w.x - m.x) / this.sigma) ** 2) - 0.12);
+        w.k = (w.k === undefined ? 1 : w.k) + (clamp(1.15 - tide / 75, 0, 1) - (w.k === undefined ? 1 : w.k)) * (1 - Math.exp(-dt * 3));
+      }
+      // 鲸
+      for (const w of this.whales) {
+        const p = (this.t + (w.off || 0)) % w.period; w.phase = p / 1.6; w.burst = Math.max(0, w.burst - dt);
+        if (p >= 1.6 && !w.fired) {
+          w.fired = true; w.burst = 0.55; this.emit('spout', { x: w.x });
+          for (const b of this.boats) if (b.state === 'sea' && Math.abs(b.x - w.x) < 78) { b.vh = 650; b.h += 6; b.vx += Math.sign(m.x - b.x) * 90; b.air = true; this.emit('fly', { b, x: b.x, h: b.h }); }
+        }
+        if (p < 1.6) w.fired = false;
+      }
+      this.water(dt);
+      for (const b of this.boats) this.boat(b, dt);
+      // 船与船别叠在一起
+      for (let i = 0; i < this.boats.length; i++) for (let j = i + 1; j < this.boats.length; j++) {
+        const a = this.boats[i], b = this.boats[j]; if (a.state !== 'sea' || b.state !== 'sea') continue;
+        const d = b.x - a.x, ov = 58 - Math.abs(d); if (ov > 0 && Math.abs(a.h - b.h) < 50) { const s = (d >= 0 ? 1 : -1) * ov * 9 * dt; a.vx -= s; b.vx += s; }
+      }
+      // 星屑
+      for (const s of this.stars) if (!s.got && Math.hypot(s.x - m.x, s.y - m.y) < 62) { s.got = true; this.starCount++; this.emit('star', { x: s.x, y: s.y, n: this.starCount }); }
+      // 收尾
+      if (!this.result) {
+        const left = this.boats.length - this.home - this.sunk, dawn = this.clock >= L.time;
+        if (left === 0 || dawn || this.home + left < L.need) {
+          this.result = { win: this.home >= L.need, home: this.home, total: this.boats.length, stars: this.starCount, time: this.clock, dawn: dawn && left > 0 };
+          this.emit('end', this.result);
+        }
+      }
+    }
+
+    boat(b, dt) {
+      const L = this.L, m = this.moon; b.cd = Math.max(0, b.cd - dt); b.t += dt;
+      if (b.state === 'sunk') { b.h -= 34 * dt; b.tilt += (0.9 - b.tilt) * dt; return; }
+      const surf = this.height(b.x), slope = (this.height(b.x + 16) - this.height(b.x - 16)) / 32;
+      if (b.state === 'home') {
+        const tx = L.harbor + 70 + b.slot * 66; b.vx = clamp((tx - b.x) * 1.6, -120, 120); b.x += b.vx * dt;
+        b.h += (surf - b.h) * (1 - Math.exp(-dt * 9)); b.tilt += (Math.atan(slope) - b.tilt) * dt * 5; return;
+      }
+      if (!b.woke) { // 还没被月光照到的船，抛着锚等
+        if (Math.abs(m.x - b.x) < 400 && surf >= b.h - 3 && this.running) { b.woke = true; this.emit('wake', { x: b.x, h: b.h, b }); }
+      }
+      const q = (m.x - b.x) / 290;
+      let ax = (b.air ? 330 : 265) * this.pull * q * Math.exp(-0.5 * q * q) * 1.65 - slope * 60;
+      if (this.windNow && b.x < L.harbor - 60) ax += L.wind.f * this.windNow;
+      let inWhirl = false;
+      if (L.whirls) for (const w of L.whirls) {
+        const d = w.x - b.x, r = w.r; if (Math.abs(d) < r && !b.air) {
+          ax += Math.sign(d) * 235 * w.k * (1 - Math.abs(d) / r) ** 0.5;
+          if (Math.abs(d) < 34 && w.k > 0.45) inWhirl = true;
+        }
+      }
+      b.whirl = inWhirl ? b.whirl + dt : Math.max(0, b.whirl - dt * 2);
+      if (b.whirl > 0.9) { b.whirl = 0.1; this.hurt(b, 'whirl'); }
+      if (!b.woke || (b.grounded && Math.abs(ax) < 45 && Math.abs(b.vx) < 12)) { ax = 0; b.vx = 0; }
+      b.vx = (b.vx + ax * dt) * Math.exp(-(b.air ? 0.25 : b.grounded ? 8 : 1.5) * dt);
+
+      // 横向：先看船头前面有没有东西
+      const dir = b.vx >= 0 ? 1 : -1, nx = b.x + b.vx * dt, front = nx + dir * HALF, keel = b.h - DRAFT;
+      let blocked = null;
+      const gf = this.ground(front);
+      if (gf > keel + 2 && gf > this.ground(b.x) + 1) blocked = this.groundType(front) === 2 ? 'rock' : 'sand';
+      for (const a of L.arches || []) {
+        const inside = b.x + HALF > a.x0 && b.x - HALF < a.x1;
+        if (!inside && front > a.x0 && front < a.x1 && b.h + MAST > a.h) blocked = 'arch';
+      }
+      if (nx < 40 && dir < 0) blocked = 'edge';
+      if (blocked) {
+        const v = Math.abs(b.vx);
+        if (v > 40) this.emit('bump', { x: front, h: b.h, v, on: blocked, b });
+        if (v > (this.wallAt(front) ? 140 : 92) && (blocked === 'rock' || blocked === 'arch')) this.hurt(b, blocked); // 鲸鱼那几道高墙宽容些
+        b.vx = -b.vx * 0.28;
+      } else b.x = nx;
+
+      // 竖向
+      b.air = b.h > surf + 9 && b.h - DRAFT > this.groundNear(b.x) + 2;
+      if (b.air) b.vh -= 900 * dt; else b.vh += ((surf - b.h) * 85 - b.vh * 11) * dt;
+      const was = b.vh; b.h += b.vh * dt;
+      if (b.wasAir && !b.air) this.emit('land', { x: b.x, h: b.h, b, v: Math.abs(was) });
+      b.wasAir = b.air;
+      const g = this.groundNear(b.x); b.grounded = false;
+      if (b.h - DRAFT < g) { b.h = g + DRAFT; if (b.vh < 0) b.vh = 0; b.grounded = surf < b.h - 3; }
+      // 被顶在桥底下
+      let crushed = false;
+      for (const a of L.arches || []) if (b.x + HALF > a.x0 && b.x - HALF < a.x1 && b.h + MAST > a.h) {
+        const over = b.h + MAST - a.h; b.h = a.h - MAST; if (b.vh > 0) b.vh = 0; b.vx *= Math.exp(-3 * dt); if (over > 0) crushed = true;
+      }
+      b.crush = crushed ? b.crush + dt : Math.max(0, b.crush - dt * 2);
+      if (b.crush > 0.7) { b.crush = 0; this.hurt(b, 'crush'); }
+      const want = b.air ? clamp(-b.vh / 1400, -0.5, 0.5) : Math.atan(slope) * 0.8 + b.vx * 0.0006;
+      b.tilt += (want - b.tilt) * (1 - Math.exp(-dt * 7));
+
+      if (b.x > L.harbor) { b.state = 'home'; b.slot = this.home; this.home++; b.air = false; this.emit('home', { x: b.x, h: b.h, b, n: this.home }); }
+    }
+  }
+  Object.assign(MT, { Sim, SEA, FLOOR, DX, PAD, MOON_TOP, MOON_LOW, MOON_R, DRAFT, MAST, HALF, HP, clamp, smooth });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* 8 个夜晚。land.h 是岛礁顶端比平静海面高多少；arches.h 是廊桥底面高度。 */
+(function (G) {
+  const MT = G.MT = G.MT || {};
+  const sand = (x, h, flat, slope) => ({ t: 'sand', x, h, flat: flat || 50, slope: slope || 240 });
+  const rock = (x, h, flat, slope) => ({ t: 'rock', x, h, flat: flat || 24, slope: slope || 120 });
+  MT.LEVELS = [
+    { phase: 0.16, w: 2050, harbor: 1640, need: 1, time: 90, moon: [420, 230],
+      boats: [{ x: 420, kind: 0 }], land: [sand(1020, 12, 40, 300)],
+      stars: [[720, 170], [1020, 370], [1360, 210]],
+      hints: [{ x0: 0, x1: 640, k: 'h_drag', a: 'right' }, { x0: 640, x1: 1090, k: 'h_low', a: 'down' }, { x0: 1090, x1: 1640, k: 'h_harbor', a: 'right' }] },
+    { phase: 0.3, w: 2450, harbor: 2040, need: 1, time: 75, moon: [420, 230],
+      boats: [{ x: 360, kind: 1 }, { x: 470, kind: 0 }], arches: [{ x0: 1000, x1: 1230, h: 100 }], land: [sand(1660, 36, 40, 240)],
+      stars: [[760, 370], [1115, 130], [1660, 370]],
+      hints: [{ x0: 640, x1: 1260, k: 'h_high', a: 'up' }, { x0: 1300, x1: 1720, k: 'h_low2', a: 'down' }] },
+    { phase: 0.44, w: 2850, harbor: 2440, need: 2, time: 80, moon: [400, 230],
+      boats: [{ x: 360, kind: 2 }, { x: 980, kind: 1, asleep: 1 }, { x: 1620, kind: 3 }], land: [sand(980, 34, 60, 230), rock(1960, 52, 24, 130)], arches: [{ x0: 1340, x1: 1500, h: 104 }],
+      stars: [[980, 370], [1420, 130], [1960, 370]],
+      hints: [{ x0: 560, x1: 1060, k: 'h_wake', a: 'down' }, { x0: 1130, x1: 1530, k: 'h_high', a: 'up' }, { x0: 1560, x1: 1980, k: 'h_rock', a: 'down' }] },
+    { phase: 0.56, w: 2950, harbor: 2540, need: 2, time: 85, moon: [420, 230],
+      boats: [{ x: 350, kind: 0 }, { x: 460, kind: 4 }, { x: 1300, kind: 2 }], land: [rock(1000, 34, 24, 140), rock(2060, 62, 24, 130)],
+      arches: [{ x0: 1480, x1: 1680, h: 104 }],
+      clouds: [{ x: 930, y: 345, rx: 165, ry: 58, range: 170, speed: 0.42 }, { x: 2000, y: 345, rx: 175, ry: 60, range: 190, speed: 0.38, ph: 2 }],
+      stars: [[930, 345], [1580, 130], [2060, 370]],
+      hints: [{ x0: 560, x1: 1060, k: 'h_cloud', a: '' }] },
+    { phase: 0.68, w: 3460, harbor: 3050, need: 2, time: 100, moon: [420, 230],
+      boats: [{ x: 350, kind: 3 }, { x: 460, kind: 1 }, { x: 1440, kind: 4, asleep: 1 }], whirls: [{ x: 960, r: 210 }, { x: 1880, r: 210 }], land: [sand(1440, 32, 50, 220), rock(2740, 66, 24, 130)], arches: [{ x0: 2330, x1: 2520, h: 104 }],
+      stars: [[960, 370], [1440, 140], [1880, 370]],
+      hints: [{ x0: 560, x1: 1100, k: 'h_whirl', a: 'down' }, { x0: 2110, x1: 2540, k: 'h_high', a: 'up' }] },
+    { phase: 0.8, w: 2950, harbor: 2540, need: 2, time: 105, moon: [420, 230],
+      boats: [{ x: 350, kind: 2 }, { x: 460, kind: 0 }, { x: 1480, kind: 1 }], whales: [{ x: 980, period: 6.2, off: 0 }, { x: 1960, period: 6.2, off: 3 }],
+      land: [rock(1125, 150, 10, 54), rock(2105, 162, 10, 54)],
+      stars: [[980, 200], [1500, 370], [2110, 150]],
+      hints: [{ x0: 560, x1: 1090, k: 'h_whale', a: '' }] },
+    { phase: 0.92, w: 3350, harbor: 2940, need: 3, time: 110, moon: [420, 230],
+      boats: [{ x: 420, kind: 4 }, { x: 540, kind: 3 }, { x: 1280, kind: 0, asleep: 1 }, { x: 2060, kind: 2 }], wind: { period: 9, dur: 3, f: -190, off: 3 },
+      land: [rock(230, 30, 40, 110), sand(1280, 40, 60, 220), rock(2420, 64, 24, 130)], arches: [{ x0: 1700, x1: 1900, h: 104 }],
+      clouds: [{ x: 1240, y: 200, rx: 170, ry: 58, range: 170, speed: 0.4 }],
+      stars: [[860, 370], [1800, 130], [2420, 370]],
+      hints: [{ x0: 0, x1: 1000, k: 'h_wind', a: 'down' }] },
+    { phase: 1, w: 4550, harbor: 4020, need: 4, time: 190, moon: [420, 230],
+      boats: [{ x: 340, kind: 0 }, { x: 450, kind: 1 }, { x: 1080, kind: 2, asleep: 1 }, { x: 2560, kind: 3 }, { x: 3200, kind: 4, asleep: 1 }],
+      land: [sand(1080, 36, 60, 220), rock(2215, 156, 10, 54), sand(3200, 38, 60, 220), rock(3640, 62, 24, 130)],
+      arches: [{ x0: 1420, x1: 1620, h: 106 }], whales: [{ x: 2070, period: 6.2, off: 1 }], whirls: [{ x: 2860, r: 210 }],
+      clouds: [{ x: 3560, y: 215, rx: 180, ry: 60, range: 190, speed: 0.36 }],
+      stars: [[1080, 370], [1520, 130], [2860, 370]],
+      hints: [{ x0: 0, x1: 900, k: 'h_all', a: '' }] }
+  ];
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+(function (G) {
+  const MT = G.MT = G.MT || {};
+  MT.TEXT = {
+    zh: {
+      title: '月亮牵船', sub: '你是月亮。把海上的纸船一盏一盏牵回家。', begin: '点一下，开始', resume: '接着玩', pick: '选一夜', nights: '八个夜晚',
+      ctl: '移动鼠标或手指牵月亮，方向键也行', night: ['初三', '初五', '初七', '初九', '十一', '十二', '十四', '十五'],
+      name: ['新月', '廊桥', '搁浅', '云来', '漩涡', '鲸', '起风', '团圆'],
+      line: ['海上还有一盏灯，没有回家。', '桥很矮，潮水要让一让。', '沙洲上有人睡着了，等一次涨潮。', '云走得慢，你要绕着它走。', '水底下有东西在转。', '鲸鱼醒着，它愿意帮忙。', '风从家的方向吹过来。', '月亮圆了，把大家都带回去。'],
+      h_drag: '往右牵月亮，船会跟着来', h_low: '把月亮往下拉，潮水涨起来，就能漫过沙洲', h_harbor: '前面亮灯的牌坊就是港口', h_high: '把月亮抬高，潮水退下去，船才能从廊桥底下过',
+      h_low2: '过了桥，再拉低月亮漫过沙洲', h_wake: '搁浅的船要靠涨潮浮起来，带上它一起走', h_rock: '礁石会撞破船。先把潮水涨够，再慢慢过去', h_cloud: '云挡住月亮就没有力气，绕开它',
+      h_whirl: '把月亮拉到最低，涨潮能盖住漩涡', h_whale: '让船停在冒泡的地方，鲸鱼喷水会把它们送过高墙', h_wind: '起风时把月亮拉低，牵紧它们', h_all: '五盏灯，一起回家',
+      home: '到家', dawn: '天亮', paused: '歇一会儿', cont: '继续', again: '重来这一夜', menu: '选夜晚', next: '下一夜', won: '平安到港', perfect: '一盏不少', lost: '天亮了，灯还没到齐', lost2: '有船没能回来',
+      r1: '平安过夜', r2: '全部到家', r3: '集齐星屑', wind: '起风了', endT: '十五，月圆', endL: '窗户都亮了。月亮可以歇一会儿了。', endS: '到家的船 {a}/{b}　星屑 {c}/{d}', replay: '再牵一次', wake: '醒了',
+      music: '声音', lang: 'EN', locked: '先走完前一夜', need: '至少带回 {n} 盏', made: '代码、画面和音乐由 AI（Claude Code）制作'
+    },
+    en: {
+      title: 'Moontow', sub: 'You are the moon. Tow the paper boats home, one lantern at a time.', begin: 'Click to begin', resume: 'Continue', pick: 'Choose a night', nights: 'Eight nights',
+      ctl: 'Move the moon with your mouse or finger. Arrow keys work too.', night: ['Night 1', 'Night 2', 'Night 3', 'Night 4', 'Night 5', 'Night 6', 'Night 7', 'Night 8'],
+      name: ['New Moon', 'The Low Bridge', 'Aground', 'Clouds', 'Whirlpools', 'The Whale', 'Headwind', 'Full Moon'],
+      line: ['One lantern is still out at sea.', 'The bridge is low. Ask the tide to step back.', 'Someone fell asleep on the sandbar, waiting for high water.', 'The clouds are slow. Go around them.', 'Something is turning under the water.', 'The whale is awake, and willing to help.', 'The wind is blowing from the direction of home.', 'The moon is full. Bring everyone back.'],
+      h_drag: 'Lead the moon to the right. The boat will follow.', h_low: 'Pull the moon down. The tide rises and carries the boat over the sandbar.', h_harbor: 'The glowing gate ahead is the harbor.', h_high: 'Lift the moon high. The tide drops and the boats fit under the bridge.',
+      h_low2: 'Past the bridge, pull the moon low again to clear the sandbar.', h_wake: 'Stranded boats need a high tide. Float them, then take them along.', h_rock: 'Rocks break hulls. Raise the tide first, then cross slowly.', h_cloud: 'Behind a cloud the moon has no pull. Go around.',
+      h_whirl: 'Pull the moon all the way down. A high tide smothers the whirlpool.', h_whale: 'Park the boats over the bubbles. The whale will throw them over the wall.', h_wind: 'When the wind rises, pull the moon low and hold them tight.', h_all: 'Five lanterns. Bring them all home.',
+      home: 'Home', dawn: 'Dawn', paused: 'Resting', cont: 'Continue', again: 'Retry this night', menu: 'Choose a night', next: 'Next night', won: 'Safe in harbor', perfect: 'Every light is home', lost: 'Dawn came before the lanterns did', lost2: 'Not everyone made it back',
+      r1: 'Made it through', r2: 'Everyone home', r3: 'All star shards', wind: 'Wind rising', endT: 'The moon is full', endL: 'Every window is lit. The moon can rest a while.', endS: 'Boats home {a}/{b}   Star shards {c}/{d}', replay: 'Sail again', wake: 'Awake',
+      music: 'Sound', lang: '中文', locked: 'Finish the night before first', need: 'Bring back at least {n}', made: 'Code, art and music made with AI (Claude Code)'
+    }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+/* 全部声音都是现场算出来的：海浪、拨弦、钟、鲸歌。没有任何音频文件。 */
+(function (G) {
+  const MT = G.MT = G.MT || {};
+  const SCALE = [0, 2, 4, 7, 9]; // 宫商角徵羽
+  const f = (deg, oct, key) => 440 * Math.pow(2, (SCALE[((deg % 5) + 5) % 5] + 12 * (Math.floor(deg / 5) + oct) + key - 9) / 12);
+  // [音级, 拍数]，null 是休止
+  const THEME = [[7, 1], [8, .5], [9, .5], [8, 1], [7, 1], [6, 1], [7, .5], [8, .5], [7, 2], [5, 1], [6, .5], [7, .5], [8, 1], [9, 1], [8, .5], [7, .5], [6, 1], [5, 2],
+    [10, 1], [9, .5], [8, .5], [9, 1], [7, 1], [8, 1], [7, .5], [6, .5], [7, 2], [5, 1], [4, .5], [5, .5], [7, 1], [6, 1], [5, 3], [null, 1]];
+  const BASS = [0, 4, 2, 3, 0, 4, 3, 0]; // 每小节一个根音（音级）
+  class Audio {
+    constructor() { this.on = true; this.ready = false; this.beat = 0; this.next = 0; this.homes = 0; this.key = 0; this.hurry = 0; this.playing = false; }
+    start() {
+      if (this.ready) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      const AC = G.AudioContext || G.webkitAudioContext; if (!AC) return;
+      const c = this.ctx = new AC(); const now = c.currentTime;
+      this.master = c.createGain(); this.master.gain.value = this.on ? 1.35 : 0;
+      const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+      const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+      const out = c.createGain(); out.gain.value = 0.95; this.master.connect(comp); comp.connect(lim); lim.connect(out); out.connect(c.destination);
+      const len = c.sampleRate * 2.6 | 0, ir = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8); }
+      this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.34; this.rev.connect(rg); rg.connect(this.master);
+      this.music = c.createGain(); this.music.gain.value = 1.05; this.music.connect(this.master); this.music.connect(this.rev);
+      this.fx = c.createGain(); this.fx.gain.value = 1.15; this.fx.connect(this.master); this.fx.connect(this.rev);
+      // 海
+      const nb = this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), nd = nb.getChannelData(0); let l = 0;
+      for (let i = 0; i < nd.length; i++) { l = l * 0.97 + (Math.random() * 2 - 1) * 0.03; nd[i] = l * 7; }
+      for (let i = 0; i < 4000; i++) { const k = i / 4000; nd[i] = nd[i] * k + nd[nd.length - 4000 + i] * (1 - k); }
+      const sea = c.createBufferSource(); sea.buffer = nb; sea.loop = true; sea.loopEnd = (nd.length - 4000) / c.sampleRate;
+      this.seaF = c.createBiquadFilter(); this.seaF.type = 'lowpass'; this.seaF.frequency.value = 480; this.seaG = c.createGain(); this.seaG.gain.value = 0.0;
+      sea.connect(this.seaF); this.seaF.connect(this.seaG); this.seaG.connect(this.master); sea.start();
+      // 月亮的低鸣
+      this.humG = c.createGain(); this.humG.gain.value = 0; this.humF = c.createBiquadFilter(); this.humF.type = 'lowpass'; this.humF.frequency.value = 300;
+      this.hum = [0, 1].map(i => { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = 98 * (i ? 1.503 : 1); o.connect(this.humF); o.start(); return o; });
+      this.humF.connect(this.humG); this.humG.connect(this.master); this.humG.connect(this.rev);
+      this.cache = {}; this.next = now + 0.3; this.ready = true;
+    }
+    mute(m) { this.on = !m; if (this.ready) this.master.gain.setTargetAtTime(this.on ? 1.35 : 0, this.ctx.currentTime, 0.05); }
+    pause(p) { if (this.ready) p ? this.ctx.suspend() : this.ctx.resume(); }
+    pluckBuf(freq) { // 拨弦（Karplus–Strong）
+      const k = Math.round(freq * 10); if (this.cache[k]) return this.cache[k];
+      const sr = this.ctx.sampleRate, n = sr * 2.4 | 0, b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0), N = Math.max(2, sr / freq | 0), ring = new Float32Array(N); let p = 0;
+      for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1; for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) ring[i] = (ring[i] + ring[(i + 1) % N]) / 2;
+      const damp = 0.9965 - Math.min(0.004, freq / 400000);
+      for (let i = 0; i < n; i++) { const q = (p + 1) % N; d[i] = ring[p]; ring[p] = damp * (0.52 * ring[p] + 0.48 * ring[q]); p = q; }
+      for (let i = 0; i < 2000; i++) d[n - 1 - i] *= i / 2000;
+      return this.cache[k] = b;
+    }
+    pluck(freq, t, vol, out, pan) {
+      const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.pluckBuf(freq); g.gain.value = vol;
+      s.playbackRate.value = freq / (c.sampleRate / Math.max(2, c.sampleRate / freq | 0)); s.connect(g);
+      if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out || this.music); } else g.connect(out || this.music); s.start(t);
+    }
+    tone(o) {
+      const c = this.ctx, t = o.t || c.currentTime, os = c.createOscillator(), g = c.createGain(); os.type = o.type || 'sine';
+      os.frequency.setValueAtTime(o.f, t); if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t + o.d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.v, t + (o.a || 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+      os.connect(g); g.connect(o.out || this.fx); os.start(t); os.stop(t + o.d + 0.05);
+    }
+    burst(o) {
+      const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; fl.type = o.type || 'bandpass'; fl.Q.value = o.q || 0.8;
+      fl.frequency.setValueAtTime(o.f, t); if (o.to) fl.frequency.exponentialRampToValueAtTime(o.to, t + o.d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.v, t + (o.a || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+      s.connect(fl); fl.connect(g); g.connect(this.fx); s.start(t, Math.random() * 2); s.stop(t + o.d + 0.05);
+    }
+    bell(fr, v, t) { [1, 2.01, 2.98, 4.2].forEach((m, i) => this.tone({ f: fr * m, v: v / (1 + i * 1.6), d: 2.6 / (1 + i * 0.7), t })); }
+    event(e) {
+      if (!this.ready || !this.on) return; const k = this.key, t = this.ctx.currentTime;
+      switch (e.type) {
+        case 'star': [0, 1, 2].forEach(i => this.pluck(f(5 + e.n * 2 + i * 2, 0, k) * 2, t + i * 0.07, 0.8, this.fx)); break;
+        case 'home': this.bell(f(5 + (e.n - 1) * 2, 0, k) / 2, 0.34); [0, 2, 4].forEach((d, i) => this.pluck(f(5 + e.n + d, 0, k), t + 0.12 + i * 0.09, 0.42, this.fx)); break;
+        case 'wake': [7, 9].forEach((d, i) => this.pluck(f(d, 0, k), t + i * 0.11, 0.6, this.fx)); break;
+        case 'bump': this.burst({ f: e.on === 'sand' ? 700 : 420, v: Math.min(0.5, e.v / 260), d: 0.18, type: 'lowpass' }); if (e.on !== 'sand') this.tone({ f: 150, to: 70, v: 0.3, d: 0.16 }); break;
+        case 'hit': this.burst({ f: 1500, to: 300, v: 0.7, d: 0.34 }); this.tone({ f: 190, to: 60, v: 0.5, d: 0.3, type: 'triangle' }); break;
+        case 'sink': this.tone({ f: 392, to: 98, v: 0.3, d: 1.5, type: 'triangle' }); this.burst({ f: 500, to: 120, v: 0.5, d: 1.2, type: 'lowpass' }); break;
+        case 'land': this.burst({ f: 900, to: 260, v: Math.min(0.9, e.v / 420), d: 0.5, type: 'lowpass' }); break;
+        case 'spout': this.burst({ f: 700, to: 2400, v: 0.6, d: 0.9, a: 0.05 }); this.tone({ f: 130, to: 260, v: 0.26, d: 1.3, a: 0.2 }); this.tone({ f: 196, to: 147, v: 0.16, d: 2.1, a: 0.4 }); break;
+        case 'wind': this.burst({ f: 380, to: 900, v: 0.7, d: 2.6, a: 0.9, q: 2.2 }); break;
+        case 'win': [5, 7, 8, 10, 12].forEach((d, i) => this.pluck(f(d, 0, k), t + 0.2 + i * 0.13, 0.5, this.fx)); this.bell(f(5, 0, k), 0.24, t + 0.9); break;
+        case 'lose': [9, 7, 5].forEach((d, i) => this.pluck(f(d, -1, k), t + i * 0.28, 0.45, this.fx)); break;
+        case 'ui': this.pluck(f(9, 0, k), t, 0.22, this.fx); break;
+      }
+    }
+    update(s, dt) {
+      if (!this.ready) return; const c = this.ctx, t = c.currentTime;
+      const low = s ? s.low * (1 - s.occ * 0.8) : 0.2, wind = s ? s.windNow : 0;
+      this.seaG.gain.setTargetAtTime(0.035 + low * 0.04 + wind * 0.07, t, 0.3); this.seaF.frequency.setTargetAtTime(380 + low * 520 + wind * 500 + 90 * Math.sin(t * 0.5), t, 0.3);
+      this.humG.gain.setTargetAtTime(s && s.running ? 0.008 + low * 0.03 : 0, t, 0.25); this.humF.frequency.setTargetAtTime(180 + low * 620, t, 0.2);
+      this.hum.forEach((o, i) => o.frequency.setTargetAtTime((f(0, -2, this.key)) * (i ? 1.503 : 1) * (1 + low * 0.02), t, 0.3));
+      if (!this.playing || c.state !== 'running') { this.next = Math.max(this.next, t + 0.1); return; }
+      const spb = 60 / (66 + this.hurry * 16) / 2; // 每半拍
+      while (this.next < t + 0.18) { this.tick(this.beat++, this.next, spb); this.next += spb; }
+      if (this.next < t - 1) this.next = t + 0.1;
+    }
+    tick(n, t, spb) {
+      const k = this.key, bar = Math.floor(n / 8), pos = n % 8, root = BASS[bar % 8], lay = this.homes;
+      if (pos === 0) { // 铺底
+        [root, root + 2, root + 4].forEach((d, i) => this.tone({ f: f(d, i ? -1 : -2, k), v: 0.05, a: 1.1, d: spb * 11, t, type: i ? 'sine' : 'triangle', out: this.music }));
+        this.pluck(f(root, -2, k), t, 0.5);
+      }
+      if (pos === 4) this.pluck(f(root + 2, -2, k), t, 0.28);
+      // 主旋律：第 1、3 段出现，中间留白
+      if (!this.map) { this.map = {}; let p = 0; for (const [d, l] of THEME) { if (d !== null) this.map[p] = d; p += l * 2; } this.span = 64; }
+      const cyc = n % (this.span * 2), m = this.map[cyc % this.span];
+      const sing = cyc < this.span || lay > 0;
+      if (m !== undefined && sing) this.pluck(f(m, 0, k) * (lay >= 3 && cyc >= this.span ? 2 : 1), t + Math.random() * 0.012, cyc < this.span ? 0.5 : 0.38, null, 0.15);
+      if (lay >= 1 && pos % 2 === 1) this.pluck(f(root + [0, 2, 4, 5][(pos >> 1)], 0, k), t, 0.16, null, -0.4);
+      if (lay >= 2 && pos % 4 === 2) this.pluck(f(root + 7, 0, k), t, 0.14, null, 0.5);
+      if (this.hurry > 0.05 && (pos === 0 || pos === 3 || pos === 6)) this.tone({ f: 820, to: 520, v: 0.1 * this.hurry, d: 0.07, t, type: 'square', out: this.music });
+    }
+  }
+  MT.Audio = Audio;
+})(window);
+
+/* 画面：全部是代码画的剪纸夜景，没有图片文件。 */
+(function (G) {
+  const MT = G.MT, { SEA, clamp, smooth, MOON_R, MAST } = MT, TAU = Math.PI * 2, VH = 900, HORIZON = 548;
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), rgb = (c, a) => a === undefined ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const noise = x => { const i = Math.floor(x), f = x - i; return hash(i) + (hash(i + 1) - hash(i)) * smooth(f); };
+  // 每夜的天色：[顶, 中, 天边, 山, 海]
+  const PAL = [
+    [[9, 14, 40], [24, 44, 96], [86, 126, 168], [30, 52, 98], [18, 58, 104]], [[10, 12, 42], [36, 40, 104], [122, 118, 176], [40, 46, 104], [26, 52, 110]],
+    [[7, 18, 40], [18, 56, 92], [92, 152, 164], [24, 62, 94], [14, 68, 102]], [[14, 14, 38], [48, 46, 92], [140, 128, 160], [48, 48, 90], [32, 52, 98]],
+    [[6, 16, 36], [14, 50, 80], [70, 136, 144], [18, 56, 82], [10, 62, 88]], [[8, 12, 44], [24, 40, 112], [92, 122, 192], [28, 46, 108], [16, 52, 118]],
+    [[16, 14, 36], [56, 44, 84], [160, 128, 146], [54, 46, 82], [36, 50, 92]], [[12, 16, 48], [34, 54, 118], [150, 158, 196], [36, 56, 112], [22, 64, 122]]];
+  const DAWN = [[62, 74, 134], [206, 132, 142], [255, 206, 150], [122, 88, 122], [92, 96, 140]];
+  const PAPER = [[250, 238, 212], [244, 146, 116], [164, 220, 202], [247, 208, 104], [198, 178, 238]];
+  const LAMP = [255, 196, 104];
+
+  class Renderer {
+    constructor(cv) { this.cv = cv; this.c = cv.getContext('2d', { alpha: false }); this.parts = []; this.sky = []; this.time = 0; this.shake = 0; this.q = 1; this.make(); }
+    sprite(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; }
+    make() {
+      const glow = (r, g, b, p) => this.sprite(256, 256, c => { const gr = c.createRadialGradient(128, 128, 0, 128, 128, 128); for (let i = 0; i <= 10; i++) { const t = i / 10; gr.addColorStop(t, `rgba(${r},${g},${b},${Math.pow(1 - t, p)})`); } c.fillStyle = gr; c.fillRect(0, 0, 256, 256); });
+      this.gWarm = glow(255, 178, 84, 2.4); this.gMoon = glow(206, 224, 255, 2.6); this.gWhite = glow(255, 255, 255, 2); this.gStar = glow(255, 236, 170, 2.6);
+      this.starsBg = Array.from({ length: 170 }, (_, i) => ({ x: hash(i) * 2200, y: Math.pow(hash(i + 500), 1.4) * 520 - 40, r: 0.6 + hash(i + 900) * 1.5, p: hash(i + 77) * 6 }));
+      const grain = this.sprite(160, 160, (c, w, h) => { const d = c.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 13; } c.putImageData(d, 0, 0); });
+      document.getElementById('fx').style.backgroundImage = `radial-gradient(ellipse at center,rgba(4,8,26,0) 48%,rgba(4,8,26,.5) 100%),url(${grain.toDataURL()})`;
+    }
+    moonSprite(p) {
+      if (this.moonP === p) return this.moonS; this.moonP = p; const R = 150, S = 320;
+      return this.moonS = this.sprite(S, S, c => {
+        c.translate(S / 2, S / 2);
+        const disc = (base, hi) => { const g = c.createRadialGradient(-40, -50, 10, 0, 0, R); g.addColorStop(0, hi); g.addColorStop(1, base); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); };
+        const marks = (col) => { c.fillStyle = col; [[-50, -40, 34], [30, -66, 22], [48, 16, 40], [-22, 44, 28], [-78, 26, 16], [10, 92, 20], [84, -34, 14], [-6, -8, 13]].forEach(m => { c.beginPath(); c.ellipse(m[0], m[1], m[2], m[2] * 0.86, 0.4, 0, TAU); c.fill(); }); };
+        c.save(); disc('#33457a', '#41568e'); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip(); marks('rgba(22,34,72,.35)'); c.restore();
+        c.save(); c.beginPath(); c.arc(0, 0, R, -Math.PI / 2, Math.PI / 2); // 亮面从右边长出来
+        const k = 1 - 2 * p; c.ellipse(0, 0, Math.abs(k) * R + 0.01, R, 0, Math.PI / 2, -Math.PI / 2, k > 0); c.closePath(); c.clip();
+        disc('#f4e3b4', '#fffaf0'); marks('rgba(206,178,122,.34)'); c.restore();
+      });
+    }
+    resize() {
+      const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / Math.max(1, w * h))) * this.q; // 画布最多约 2150×1210，大屏也不拖慢
+      this.cv.width = Math.max(2, w * dpr | 0); this.cv.height = Math.max(2, h * dpr | 0); this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
+      this.vw = clamp(VH * w / h, w < h ? 720 : 1100, 2100); this.css = w / this.vw; this.s = this.cv.width / this.vw; this.vh = h / this.css; this.oy = (this.vh - VH) * 0.62; this.bot = this.vh - this.oy + 40; // 多出来的高度，天和海各分一点
+    }
+    setLevel(sim, i) {
+      this.sim = sim; this.idx = i; this.pal = PAL[i]; this.parts.length = 0; this.sky.length = 0; this.lit = 0; this.flash = 0; this.moonSprite(sim.L.phase);
+      const L = sim.L; this.hills = [0.12, 0.24, 0.4].map((par, k) => ({ par, pts: Array.from({ length: Math.ceil((this.vw + 1200 + L.w * par) / 26) + 2 }, (_, j) => { const x = j * 26; return HORIZON - (20 + k * 2 + (118 - k * 30) * Math.pow(noise(x * (0.0042 + k * 0.0016) + i * 13 + k * 50), 1.5) + 10 * noise(x * 0.03 + k * 9)); }) }));
+    }
+    P(o) { if (this.parts.length < 420) this.parts.push(Object.assign({ x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 1, t: 0, r: 3, c: [255, 255, 255], a: 1, k: 'dot' }, o)); }
+    splash(x, h, n, v) { for (let i = 0; i < n; i++) this.P({ x: x + (Math.random() - 0.5) * 40, y: SEA - h, vx: (Math.random() - 0.5) * v, vy: -Math.random() * v * 1.1 - 40, g: 620, life: 0.5 + Math.random() * 0.6, r: 1.6 + Math.random() * 3, c: [214, 236, 255], a: 0.9 }); }
+    event(e) {
+      const y = e.h !== undefined ? SEA - e.h : e.y;
+      if (e.type === 'star') { for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, v = 60 + Math.random() * 190; this.P({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.9, r: 2.6, c: [255, 232, 160], k: 'spark' }); } this.flash = 0.25; }
+      if (e.type === 'home') { for (let i = 0; i < 34; i++) this.P({ x: e.x + 20, y: y - 30, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 320, g: 260, life: 1.5, r: 3, c: i % 3 ? LAMP : [255, 128, 108], k: 'spark' }); this.sky.push({ x: e.x + 40, y: y - 60, v: 34 + Math.random() * 16, p: Math.random() * 6, s: 1 }); }
+      if (e.type === 'hit') { this.shake = 13; this.splash(e.x, e.h, 14, 260); for (let i = 0; i < 9; i++) this.P({ x: e.x, y: y - 10, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 260, g: 520, life: 1, r: 5, c: PAPER[e.b.kind], k: 'chip' }); }
+      if (e.type === 'bump' && e.v > 70) this.splash(e.x, e.h - 12, 5, 120);
+      if (e.type === 'land') { this.splash(e.x, e.h - 8, 22, Math.min(420, e.v)); this.shake = Math.max(this.shake, 5); }
+      if (e.type === 'sink') this.splash(e.x, e.h, 26, 240);
+      if (e.type === 'wake') for (let i = 0; i < 12; i++) this.P({ x: e.x + (Math.random() - 0.5) * 30, y: y - 40, vx: (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 90, life: 1.1, r: 2.4, c: LAMP, k: 'spark' });
+      if (e.type === 'spout') { this.shake = Math.max(this.shake, 7); for (let i = 0; i < 70; i++) this.P({ x: e.x + (Math.random() - 0.5) * 60, y: SEA - 40, vx: (Math.random() - 0.5) * 150, vy: -260 - Math.random() * 620, g: 780, life: 1.5, r: 2 + Math.random() * 4.5, c: [220, 240, 255], a: 0.85 }); }
+    }
+    spr(s, x, y, r, a) { if (a <= 0.003) return; const c = this.c; c.globalAlpha = Math.min(1, a); c.drawImage(s, x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; }
+
+    frame(cam, dt, o) {
+      const s = this.sim, L = s.L, c = this.c, vw = this.vw; this.time += dt; const T = this.time;
+      const night = clamp(s.clock / L.time, 0, 1), d = o.finale ? 0 : smooth(clamp((night - 0.5) / 0.5, 0, 1)), pal = this.pal.map((q, i) => mix(q, DAWN[i], d * 0.92)); this.dawn = d;
+      this.shake *= Math.exp(-dt * 7); const sx = Math.sin(T * 71) * this.shake * 0.5, sy = Math.cos(T * 57) * this.shake * 0.5;
+      c.setTransform(this.s, 0, 0, this.s, sx * this.s, (this.oy + sy) * this.s);
+      const top = -this.oy - 20;
+      // 天
+      let g = c.createLinearGradient(0, top, 0, HORIZON); g.addColorStop(0, rgb(pal[0])); g.addColorStop(0.55, rgb(pal[1])); g.addColorStop(1, rgb(pal[2])); c.fillStyle = g; c.fillRect(-20, top, vw + 40, HORIZON - top + 10);
+      c.fillStyle = '#fff'; for (const q of this.starsBg) { const x = ((q.x - cam * 0.05) % 2200 + 2200) % 2200; if (x > vw) continue; c.globalAlpha = (1 - d) * (0.35 + 0.4 * Math.sin(T * 1.3 + q.p) ** 2); c.fillRect(x, q.y, q.r * 1.5, q.r * 1.5); } c.globalAlpha = 1;
+      // 月
+      const m = s.moon, mx = m.x - cam, bright = 1 - s.occ * 0.8;
+      c.globalCompositeOperation = 'lighter'; this.spr(this.gMoon, mx, m.y, 330 + 150 * s.low, (0.36 + 0.2 * s.low) * bright); this.spr(this.gMoon, mx, m.y, 128, 0.62 * bright); c.globalCompositeOperation = 'source-over';
+      // 山
+      this.hills.forEach((h, k) => {
+        const off = cam * h.par, col = mix(pal[2], pal[3], 0.3 + k * 0.32); c.beginPath(); c.moveTo(-30, HORIZON + 4); const j0 = Math.max(0, Math.floor((off - 30) / 26));
+        for (let j = j0; j < h.pts.length; j++) { const x = j * 26 - off; c.lineTo(x, h.pts[j]); if (x > vw + 40) break; } c.lineTo(vw + 60, HORIZON + 4); c.closePath();
+        g = c.createLinearGradient(0, HORIZON - 130, 0, HORIZON); g.addColorStop(0, rgb(col)); g.addColorStop(1, rgb(mix(col, pal[2], 0.55))); c.fillStyle = g; c.fill(); c.strokeStyle = rgb(mix(col, [235, 240, 255], 0.35), 0.5); c.lineWidth = 1.4; c.stroke();
+        if (k === 2) for (let q = 0; q < 5; q++) { const px = 420 + q * 640 + this.idx * 90 - off; if (px > -60 && px < vw + 60) this.pagoda(px, this.at(h, px + off) + 5, 0.7 + hash(q + this.idx) * 0.4, col, T + q); }
+      });
+      // 远处的海
+      g = c.createLinearGradient(0, HORIZON, 0, SEA + 60); g.addColorStop(0, rgb(mix(pal[4], pal[2], 0.55))); g.addColorStop(1, rgb(pal[4])); c.fillStyle = g; c.fillRect(-20, HORIZON, vw + 40, this.bot - HORIZON);
+      c.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 26; i++) { const x = ((hash(i) * 2300 - cam * 0.5 + T * 5) % 2300 + 2300) % 2300, y = HORIZON + 5 + hash(i + 9) * 34; if (x < vw) { c.globalAlpha = 0.1 + 0.13 * Math.sin(T * 1.6 + i) ** 2; c.fillRect(x, y, 22 + hash(i + 4) * 50, 1.6); } } c.globalAlpha = 1;
+      const refl = 1 - Math.min(1, Math.abs(mx - vw / 2) / vw); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const y = HORIZON + 6 + i * 9; c.fillStyle = `rgba(220,232,255,${0.2 * bright * (0.6 + 0.4 * refl)})`; const w = 26 + i * 16 + 10 * Math.sin(T * 3 + i * 2); c.fillRect(mx - w / 2 + 5 * Math.sin(T * 2 + i), y, w, 2.4); } c.globalCompositeOperation = 'source-over';
+      this.village(cam, pal, d);
+      this.wave(cam, 0.8, -12, mix(pal[4], pal[2], 0.26), 1, 7);
+      for (const a of L.arches || []) this.bridge(a, cam, pal);
+      this.beam(s, cam, bright, dt);
+      // 月亮本体在前景之后、云之前
+      const R = MOON_R * (320 / 300) * (1 + 0.012 * Math.sin(T * 2)); c.drawImage(this.moonSprite(L.phase), mx - R, m.y - R, R * 2, R * 2);
+      for (const q of s.stars) if (!q.got) this.star(q.x - cam, q.y, T);
+      this.land(cam, pal, d);
+      for (const q of this.sky) { q.y -= q.v * dt; q.v *= 1 - 0.04 * dt; this.lantern(q.x - cam * 1 + Math.sin(T * 0.6 + q.p) * 14, q.y, q.s, T + q.p); } this.sky = this.sky.filter(q => q.y > top - 60);
+      const order = s.boats.slice().sort((a, b) => a.i - b.i); for (const b of order) this.lampGlow(b, order, cam, T); for (const b of order) this.boat(b, b.x - cam, SEA - b.h, T, bright);
+      this.front(cam, pal, mx, bright, T);
+      for (const w of L.whirls || []) this.whirl(w, cam, T);
+      for (const w of s.whales) this.whale(w, cam, T, dt);
+      for (const q of s.clouds) this.cloud(q.cx - cam, q.y, q.rx, q.ry, q.ph || 0, d);
+      this.particles(cam, dt);
+      if (s.windNow || s.windWarn) this.wind(s, dt, vw, T);
+      // 冷暖罩色与暗角
+      if (d > 0) { g = c.createLinearGradient(0, 0, 0, 900); g.addColorStop(0, `rgba(255,170,120,${0.05 * d})`); g.addColorStop(1, `rgba(255,150,110,${0.16 * d})`); c.fillStyle = g; c.fillRect(-20, top, vw + 40, this.vh + 60); }
+      if (this.flash > 0) { this.flash -= dt; c.fillStyle = `rgba(255,240,200,${Math.max(0, this.flash) * 0.3})`; c.fillRect(-20, top, vw + 40, this.vh + 60); }
+      this.pointers(s, cam, T, o);
+    }
+    at(h, x) { const j = clamp(x / 26, 0, h.pts.length - 2), i = j | 0; return h.pts[i] + (h.pts[i + 1] - h.pts[i]) * (j - i); }
+    pagoda(x, y, k, col, T) {
+      const c = this.c; c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = rgb(mix(col, [12, 18, 48], 0.35));
+      for (let i = 0; i < 4; i++) { const w = 26 - i * 5, yy = -i * 17; c.fillRect(-w * 0.62, yy - 17, w * 1.24, 17); c.beginPath(); c.moveTo(-w * 1.25, yy - 12); c.quadraticCurveTo(-w * 0.6, yy - 16, -w * 0.5, yy - 22); c.lineTo(w * 0.5, yy - 22); c.quadraticCurveTo(w * 0.6, yy - 16, w * 1.25, yy - 12); c.fill(); }
+      c.fillRect(-1, -86, 2, 18); c.fillStyle = `rgba(255,200,110,${0.5 + 0.2 * Math.sin(T)})`; for (let i = 0; i < 3; i++) c.fillRect(-2.5, -i * 17 - 10, 5, 6); c.restore();
+    }
+    wave(cam, k, dy, col, a, seed) {
+      const c = this.c, s = this.sim; c.beginPath(); c.moveTo(-20, this.bot); for (let x = -20; x <= this.vw + 20; x += 14) c.lineTo(x, SEA + dy - s.lerpArr(s.h, x + cam) * k - 5 * Math.sin((x + cam * 0.8) * 0.013 + this.time * 0.9 + seed)); c.lineTo(this.vw + 20, this.bot); c.closePath();
+      c.fillStyle = rgb(col, a); c.fill(); c.strokeStyle = 'rgba(214,232,255,.28)'; c.lineWidth = 2; c.stroke();
+    }
+    front(cam, pal, mx, bright, T) {
+      const c = this.c, s = this.sim, ys = []; for (let x = -20; x <= this.vw + 24; x += 9) ys.push([x, SEA - s.height(x + cam)]);
+      const body = dy => { c.beginPath(); c.moveTo(-20, this.bot); for (const p of ys) c.lineTo(p[0], p[1] + dy); c.lineTo(this.vw + 24, this.bot); c.closePath(); };
+      let g = c.createLinearGradient(0, SEA - 130, 0, 900); g.addColorStop(0, rgb(mix(pal[4], [150, 200, 235], 0.34), 0.66)); g.addColorStop(0.42, rgb(pal[4], 0.8)); g.addColorStop(1, rgb(mix(pal[4], [4, 10, 34], 0.72), 0.97)); body(0); c.fillStyle = g; c.fill();
+      // 剪纸一样的几层水
+      for (let k = 1; k <= 4; k++) { c.beginPath(); c.moveTo(-20, this.bot); for (let i = 0; i < ys.length; i++) { const p = ys[i], w = p[0] + cam * (1 + k * 0.1), dy = 24 + k * 38; c.lineTo(p[0], p[1] * (1 - k * 0.2) + SEA * k * 0.2 + dy + (6 + k * 2) * Math.sin(w * (0.013 - k * 0.0014) + T * (0.7 + k * 0.12) + k * 2)); } c.lineTo(this.vw + 24, this.bot); c.closePath(); c.fillStyle = rgb(mix(pal[4], [6, 14, 44], 0.2 + k * 0.17), 0.36); c.fill(); c.strokeStyle = `rgba(190,218,255,${0.13 - k * 0.02})`; c.lineWidth = 1.6; c.stroke(); }
+      c.globalCompositeOperation = 'lighter';
+      const my = SEA - s.height(s.moon.x); for (let i = 0; i < 17; i++) { const w = (74 - i * 2.4 + 60 * s.low * (1 - i / 17)) * (0.55 + 0.45 * Math.sin(T * 2.6 + i * 1.7)), y = my + 10 + i * 15; if (w > 3) { c.fillStyle = `rgba(226,236,255,${(0.38 - i * 0.021) * bright})`; c.fillRect(mx - w / 2 + 9 * Math.sin(T * 1.4 + i), y, w, 3.2); } }
+      for (const b of s.boats) if (b.state !== 'sunk') { const bx = b.x - cam, by = Math.max(SEA - b.h, SEA - s.height(b.x)); if (bx < -80 || bx > this.vw + 80) continue; for (let i = 0; i < 6; i++) { const w = 24 * (0.6 + 0.4 * Math.sin(T * 3 + i * 2 + b.i)); c.fillStyle = `rgba(255,186,96,${0.3 - i * 0.045})`; c.fillRect(bx + 24 - w / 2 + 3 * Math.sin(T * 2 + i), by + 16 + i * 10, w, 2.6); } }
+      c.globalCompositeOperation = 'source-over';
+      c.lineJoin = 'round'; c.beginPath(); ys.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.strokeStyle = 'rgba(224,240,255,.5)'; c.lineWidth = 3; c.stroke();
+      g = c.createRadialGradient(mx, my, 0, mx, my, 360); g.addColorStop(0, `rgba(255,255,255,${0.95 * bright})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.strokeStyle = g; c.lineWidth = 3.6; c.stroke();
+    }
+    beam(s, cam, bright, dt) {
+      const c = this.c, x = s.moon.x - cam, y0 = s.moon.y, y1 = SEA - s.height(s.moon.x) + 6, a = (0.05 + 0.13 * s.low) * bright; c.globalCompositeOperation = 'lighter';
+      const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(200,222,255,${a * 1.2})`); g.addColorStop(1, `rgba(200,222,255,${a * 0.5})`); c.fillStyle = g; const w = s.sigma * 0.62; for (let i = 1; i <= 5; i++) { const q = i / 5; c.globalAlpha = 0.3; c.beginPath(); c.moveTo(x - 34 * q, y0); c.lineTo(x + 34 * q, y0); c.lineTo(x + w * q, y1); c.lineTo(x - w * q, y1); c.fill(); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+      if (Math.random() < dt * (6 + 34 * s.low) * bright) { const px = s.moon.x + (Math.random() - 0.5) * w * 1.5; this.P({ x: px, y: SEA - s.height(px), vx: (s.moon.x - px) * 0.4, vy: -46 - 90 * s.low, life: 1.5, r: 1.7, c: [214, 232, 255], a: 0.7 }); }
+    }
+    land(cam, pal, d) {
+      const c = this.c, s = this.sim, L = s.L, base = mix([24, 34, 66], [92, 66, 92], d * 0.8);
+      c.beginPath(); c.moveTo(-20, this.bot); for (let x = -20; x <= this.vw + 24; x += 12) c.lineTo(x, SEA - s.ground(x + cam)); c.lineTo(this.vw + 24, this.bot); c.closePath(); c.fillStyle = rgb(mix(base, pal[4], 0.3)); c.fill();
+      for (const f of L.land) {
+        const r = f.flat + f.slope, x0 = f.x - r - cam, x1 = f.x + r - cam; if (x1 < -40 || x0 > this.vw + 40) continue; const stone = f.t === 'rock', st = stone ? 15 : 12;
+        c.beginPath(); c.moveTo(x0, this.bot); for (let x = x0; x <= x1; x += st) { const h = s.ground(x + cam); c.lineTo(x, SEA - h + (stone && h > -190 ? (hash(Math.round((x + cam) / st)) - 0.3) * 7 : 0)); } c.lineTo(x1, this.bot); c.closePath();
+        const g = c.createLinearGradient(0, SEA - f.h, 0, SEA + 170); if (stone) { g.addColorStop(0, rgb(mix([88, 92, 128], DAWN[1], d * 0.4))); g.addColorStop(0.35, rgb(mix([52, 58, 96], DAWN[3], d * 0.4))); g.addColorStop(1, rgb(base)); } else { g.addColorStop(0, rgb(mix([226, 200, 150], DAWN[2], d * 0.4))); g.addColorStop(0.3, rgb(mix([150, 132, 122], DAWN[3], d * 0.3))); g.addColorStop(1, rgb(base)); } c.fillStyle = g; c.fill();
+        c.strokeStyle = stone ? 'rgba(190,204,244,.6)' : 'rgba(255,240,206,.7)'; c.lineWidth = 2.4; c.stroke();
+        const fx = f.x - cam, fy = SEA - f.h;
+        if (stone) { c.fillStyle = 'rgba(20,26,58,.34)'; for (let i = 0; i < 5; i++) { const y = fy + 18 + i * 26, w = 10 + i * 9; c.beginPath(); c.moveTo(fx + 2, y - 14); c.lineTo(fx + w + 6, y + 14); c.lineTo(fx - w * 0.3, y + 20); c.fill(); } }
+        else { c.strokeStyle = rgb(mix([96, 128, 118], DAWN[3], d * 0.4)); c.lineWidth = 2.4; c.lineCap = 'round'; for (let i = 0; i < 9; i++) { const gx = fx - f.flat - 26 + i * (f.flat * 2 + 52) / 8, gy = SEA - s.ground(gx + cam), k = 16 + hash(i + f.x) * 20, sw = 5 * Math.sin(this.time * 1.6 + i); c.beginPath(); c.moveTo(gx, gy + 3); c.quadraticCurveTo(gx + sw * 0.4, gy - k * 0.6, gx + sw + 5, gy - k); c.stroke(); if (i % 3 === 1) { c.fillStyle = 'rgba(240,214,160,.9)'; c.beginPath(); c.ellipse(gx + sw + 6, gy - k - 5, 2.6, 7, 0.3, 0, TAU); c.fill(); } } }
+      }
+    }
+    bridge(a, cam, pal) {
+      const c = this.c, x0 = a.x0 - cam, x1 = a.x1 - cam, w = x1 - x0, y = SEA - a.h; if (x1 < -120 || x0 > this.vw + 120) return; const wood = mix([74, 50, 66], DAWN[3], this.dawn * 0.4), dark = mix(wood, [14, 16, 44], 0.45);
+      c.fillStyle = rgb(dark); for (let i = 0; i <= 3; i++) { const px = x0 + 12 + (w - 24) * i / 3; c.fillRect(px - 6, y, 12, this.bot - y); } c.fillRect(x0 + 6, y + 58, w - 12, 5);
+      c.fillStyle = rgb(mix(wood, [255, 170, 90], 0.16)); c.fillRect(x0 + 4, y - 74, w - 8, 60); // 廊里的暖光
+      c.globalCompositeOperation = 'lighter'; const n = Math.max(3, Math.round(w / 62)); for (let i = 0; i < n; i++) this.spr(this.gWarm, x0 + (i + 0.5) * w / n, y - 44, 58, 0.5); c.globalCompositeOperation = 'source-over';
+      c.fillStyle = rgb(dark); for (let i = 0; i <= n; i++) c.fillRect(x0 + 4 + (w - 14) * i / n, y - 74, 6, 60); c.fillRect(x0, y - 34, w, 4); for (let i = 0; i < w / 13; i++) c.fillRect(x0 + i * 13, y - 34, 2.4, 22);
+      for (let i = 0; i < n; i++) this.lantern(x0 + (i + 0.5) * w / n, y - 52, 0.5, i, 1);
+      c.fillStyle = rgb(wood); c.fillRect(x0 - 8, y - 16, w + 16, 16);
+      c.fillStyle = rgb(mix([40, 44, 86], DAWN[3], this.dawn * 0.4)); c.beginPath(); c.moveTo(x0 - 34, y - 70); c.quadraticCurveTo(x0 - 4, y - 78, x0 + 22, y - 112); c.lineTo(x1 - 22, y - 112); c.quadraticCurveTo(x1 + 4, y - 78, x1 + 34, y - 70); c.closePath(); c.fill(); c.strokeStyle = 'rgba(200,212,250,.5)'; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = 'rgba(150,164,216,.25)'; c.lineWidth = 1.4; for (let i = 1; i < w / 18; i++) { c.beginPath(); c.moveTo(x0 + i * 18, y - 110); c.lineTo(x0 + i * 18 + (i / (w / 18) - 0.5) * 26, y - 74); c.stroke(); }
+      // 船太高时，桥底会亮红线
+      let warn = 0; for (const b of this.sim.boats) if (b.state === 'sea' && b.x > a.x0 - 190 && b.x < a.x1 + 20) warn = Math.max(warn, clamp((b.h + MAST - a.h + 16) / 20, 0, 1)); c.fillStyle = warn > 0 ? `rgba(255,96,84,${0.35 + 0.6 * warn * (0.6 + 0.4 * Math.sin(this.time * 9))})` : 'rgba(255,206,140,.6)'; c.fillRect(x0 - 8, y - 2, w + 16, warn > 0 ? 5 : 2.6);
+    }
+    lantern(x, y, k, T, still) {
+      const c = this.c; c.globalCompositeOperation = 'lighter'; this.spr(this.gWarm, x, y, 62 * k, 0.62 + 0.1 * Math.sin(T * 5)); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(x, y); c.scale(k, k); if (!still) c.rotate(0.06 * Math.sin(T));
+      c.fillStyle = '#ff9a5c'; c.beginPath(); c.ellipse(0, 0, 13, 16, 0, 0, TAU); c.fill(); c.fillStyle = '#ffe3a0'; c.beginPath(); c.ellipse(0, 1, 7, 11, 0, 0, TAU); c.fill(); c.fillStyle = '#7d3b3a'; c.fillRect(-7, -18, 14, 4); c.fillRect(-7, 14, 14, 4); c.restore();
+    }
+    village(cam, pal, d) {
+      const c = this.c, s = this.sim, L = s.L, hx = L.harbor - cam; if (hx > this.vw + 200) return; const T = this.time, tot = s.boats.length; this.lit += ((o => o)(s.home) - this.lit) * 0.05;
+      const col = mix(mix(pal[3], [14, 20, 52], 0.45), DAWN[3], d * 0.3); c.beginPath(); c.moveTo(hx + 30, this.bot); const Y = x => SEA + 30 - 150 * smooth(clamp((x - 40) / 430, 0, 1)) - 10 * Math.sin(x * 0.03); for (let x = 30; x < 1500; x += 24) c.lineTo(hx + x, Y(x)); c.lineTo(hx + 1500, this.bot); c.fillStyle = rgb(col); c.fill(); c.strokeStyle = 'rgba(180,200,246,.35)'; c.lineWidth = 2; c.stroke();
+      const n = 7; for (let i = 0; i < n; i++) { const x = 128 + i * 66, y = Y(x) + 6, on = clamp(this.lit * n / tot - i, 0, 1), w = 40 + hash(i) * 14, h = 34 + hash(i + 5) * 14, px = hx + x; c.fillStyle = rgb(mix(col, [180, 160, 170], 0.2)); c.fillRect(px - w / 2, y - h, w, h + 8); c.fillStyle = rgb(mix(col, [8, 10, 34], 0.45)); c.beginPath(); c.moveTo(px - w * 0.78, y - h + 5); c.quadraticCurveTo(px - w * 0.3, y - h - 4, px - w * 0.24, y - h - 20); c.lineTo(px + w * 0.24, y - h - 20); c.quadraticCurveTo(px + w * 0.3, y - h - 4, px + w * 0.78, y - h + 5); c.fill(); c.fillStyle = rgb(mix([30, 34, 70], [255, 204, 116], on)); c.fillRect(px - 12, y - h + 12, 10, 12); c.fillRect(px + 3, y - h + 12, 10, 12); if (on > 0) { c.globalCompositeOperation = 'lighter'; this.spr(this.gWarm, px, y - h + 18, 74, 0.5 * on); c.globalCompositeOperation = 'source-over'; } }
+      // 牌坊
+      const gy = SEA - 176, red = rgb(mix([158, 66, 60], [40, 30, 70], 0.32)), tile = rgb([48, 54, 104]);
+      const roof = (x, y, w, h) => { c.fillStyle = tile; c.beginPath(); c.moveTo(x - w - 14, y - 10); c.quadraticCurveTo(x - w * 0.7, y - 1, x - w * 0.62, y - h); c.lineTo(x + w * 0.62, y - h); c.quadraticCurveTo(x + w * 0.7, y - 1, x + w + 14, y - 10); c.lineTo(x + w - 4, y + 3); c.lineTo(x - w + 4, y + 3); c.closePath(); c.fill(); c.strokeStyle = 'rgba(255,214,150,.75)'; c.lineWidth = 2; c.stroke(); };
+      c.fillStyle = red; for (const [dx, up] of [[-108, 44], [-56, 0], [40, 0], [92, 44]]) c.fillRect(hx + dx, gy + up, 12, this.bot - gy); c.fillRect(hx - 108, gy + 66, 212, 9); c.fillRect(hx - 56, gy + 20, 108, 9);
+      c.fillStyle = '#22315f'; c.fillRect(hx - 34, gy + 2, 64, 17); c.strokeStyle = '#ffd58a'; c.lineWidth = 1.6; c.strokeRect(hx - 34, gy + 2, 64, 17); c.fillStyle = '#ffd58a'; for (let i = 0; i < 3; i++) c.fillRect(hx - 24 + i * 17, gy + 7, 10, 7);
+      roof(hx - 78, gy + 46, 38, 20); roof(hx + 74, gy + 46, 38, 20); roof(hx - 2, gy, 62, 28);
+      const pulse = 0.5 + 0.2 * Math.sin(T * 2.2); c.globalCompositeOperation = 'lighter'; this.spr(this.gWarm, hx - 8, gy + 60, 210, pulse * 0.6); c.globalCompositeOperation = 'source-over'; for (const [dx, k] of [[-78, 0.7], [-24, 0.95], [20, 0.95], [74, 0.7]]) this.lantern(hx + dx, gy + (k < 0.9 ? 96 : 52), k, T + dx);
+    }
+    lampGlow(b, all, cam, T) { // 灯光先画在船后面；船挤在一起或月亮贴近时减弱，免得糊成一片白
+      if (b.state === 'sunk') return; const c = this.c, m = this.sim.moon, x = b.x - cam, hp = b.hp / 3, fl = hp < 1 ? 0.8 + 0.2 * Math.sin(T * 17 + b.i) * Math.sin(T * 7.3) : 1;
+      let near = 0; for (const o of all) if (o !== b && o.state !== 'sunk') near += clamp(1 - Math.abs(o.x - b.x) / 190, 0, 1); const mo = clamp(1 - Math.hypot(m.x - b.x, m.y - (SEA - b.h - 40)) / 380, 0, 1);
+      c.globalCompositeOperation = 'lighter'; this.spr(this.gWarm, x + 24, SEA - b.h - 40, 118, (0.35 + 0.4 * hp) * fl * (b.woke ? 1 : 0.5) / (1 + 0.75 * near) * (1 - 0.55 * mo)); c.globalCompositeOperation = 'source-over';
+    }
+    boat(b, x, y, T, bright) {
+      if (x < -120 || x > this.vw + 120 || (b.state === 'sunk' && b.t > 2.2)) return; const c = this.c, col = PAPER[b.kind], sh = mix(col, [70, 74, 130], 0.36), fade = b.state === 'sunk' ? clamp(1 - b.t / 2.2, 0, 1) : 1, hp = b.hp / 3, fl = hp < 1 ? 0.8 + 0.2 * Math.sin(T * 17 + b.i) * Math.sin(T * 7.3) : 1;
+      c.globalAlpha = fade;
+      c.save(); c.translate(x, y); c.rotate(-b.tilt); if (b.cd > 0.8) c.translate((Math.random() - 0.5) * 5, 0);
+      c.fillStyle = rgb(sh); c.beginPath(); c.moveTo(-17, -6); c.lineTo(-2, -37); c.lineTo(14, -6); c.fill(); c.fillStyle = rgb(mix(sh, [40, 44, 96], 0.25)); c.beginPath(); c.moveTo(-2, -37); c.lineTo(14, -6); c.lineTo(3, -6); c.fill();
+      this.rider(b, T);
+      const g = c.createLinearGradient(0, -18, 0, 15); g.addColorStop(0, rgb(mix(col, [255, 255, 255], 0.25))); g.addColorStop(1, rgb(sh)); c.fillStyle = g; c.beginPath(); c.moveTo(-37, -17); c.lineTo(-15, -5); c.lineTo(15, -5); c.lineTo(37, -17); c.lineTo(22, 14); c.lineTo(-22, 14); c.closePath(); c.fill(); c.fillStyle = 'rgba(40,44,96,.18)'; c.beginPath(); c.moveTo(37, -17); c.lineTo(22, 14); c.lineTo(2, 14); c.lineTo(15, -5); c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-37, -17); c.lineTo(-15, -5); c.lineTo(15, -5); c.lineTo(37, -17); c.stroke();
+      if (b.hp < 3) { c.strokeStyle = 'rgba(60,40,70,.8)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-12, -4); c.lineTo(-8, 3); c.lineTo(-13, 7); c.lineTo(-7, 13); if (b.hp < 2) { c.moveTo(10, -4); c.lineTo(14, 2); c.lineTo(8, 7); c.lineTo(12, 13); } c.stroke(); }
+      c.strokeStyle = '#5b4060'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(20, -8); c.quadraticCurveTo(22, -46, 26, -54); c.stroke(); c.restore();
+      c.save(); c.translate(x, y); c.rotate(-b.tilt); c.translate(26, -40); c.rotate(b.tilt * 0.8 - b.vx * 0.0012); c.fillStyle = rgb(mix([110, 96, 120], [255, 150, 84], b.state === 'sunk' ? 0 : 0.4 + 0.6 * hp)); c.beginPath(); c.ellipse(0, 0, 8.5, 10.5, 0, 0, TAU); c.fill(); c.fillStyle = rgb(mix([120, 110, 130], [255, 236, 176], b.state === 'sunk' ? 0 : (0.4 + 0.6 * hp) * fl)); c.beginPath(); c.ellipse(0, 0.5, 4.6, 7, 0, 0, TAU); c.fill(); c.fillStyle = '#6b3340'; c.fillRect(-5, -12.5, 10, 3); c.fillRect(-5, 9.5, 10, 3); c.restore();
+      if (!b.woke && b.state === 'sea') { c.fillStyle = 'rgba(230,238,255,.85)'; c.font = '600 20px Georgia,serif'; for (let i = 0; i < 3; i++) { const q = (T * 0.5 + i / 3) % 1; c.globalAlpha = Math.sin(q * Math.PI) * 0.9; c.fillText('z', x - 10 + q * 26 + i * 3, y - 48 - q * 40); } } c.globalAlpha = 1;
+    }
+    rider(b, T) {
+      const c = this.c, bob = b.woke ? Math.sin(T * 3 + b.i) * 1.2 : 3, joy = b.state === 'home' ? Math.abs(Math.sin(T * 6 + b.i)) * 6 : 0; c.save(); c.translate(-14, -10 + bob - joy); const skin = '#f7d9bd';
+      const eyes = (x, y) => { c.fillStyle = '#3a2c48'; if (b.woke) { c.beginPath(); c.arc(x - 2.6, y, 1.2, 0, TAU); c.arc(x + 3.2, y, 1.2, 0, TAU); c.fill(); } else { c.fillRect(x - 4.4, y, 3.4, 1.1); c.fillRect(x + 1.6, y, 3.4, 1.1); } };
+      if (b.kind === 0) { c.fillStyle = '#d2504e'; c.fillRect(-7, -4, 14, 12); c.fillStyle = '#33284a'; c.beginPath(); c.arc(0, -11, 8.6, 0, TAU); c.arc(-7.5, -18, 3.8, 0, TAU); c.arc(7.5, -18, 3.8, 0, TAU); c.fill(); c.fillStyle = skin; c.beginPath(); c.arc(1, -9, 6.6, 0, TAU); c.fill(); eyes(1.5, -9); }
+      if (b.kind === 1) { c.fillStyle = '#4d6a8c'; c.fillRect(-8, -4, 16, 12); c.fillStyle = skin; c.beginPath(); c.arc(0, -9, 7, 0, TAU); c.fill(); c.fillStyle = '#f2f0ea'; c.beginPath(); c.moveTo(-4, -6); c.lineTo(6, -6); c.lineTo(1, 3); c.fill(); eyes(1, -10); c.fillStyle = '#d9a860'; c.beginPath(); c.moveTo(-15, -12); c.lineTo(0, -23); c.lineTo(15, -12); c.fill(); }
+      if (b.kind === 2) { c.fillStyle = '#f0a55a'; c.beginPath(); c.ellipse(0, 1, 9, 9, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(1, -10, 8, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-6.5, -14); c.lineTo(-5, -23); c.lineTo(0, -17); c.moveTo(3, -17); c.lineTo(8, -23); c.lineTo(8.5, -13); c.fill(); c.fillStyle = '#fff3e0'; c.beginPath(); c.ellipse(2, -7, 4.4, 3.2, 0, 0, TAU); c.fill(); eyes(1.5, -11); c.strokeStyle = '#f0a55a'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-8, 4); c.quadraticCurveTo(-19, 0, -15, -11 + 3 * Math.sin(T * 3)); c.stroke(); }
+      if (b.kind === 3) { c.fillStyle = '#3f8f80'; c.fillRect(-7, -4, 14, 12); c.fillStyle = skin; c.beginPath(); c.arc(0, -10, 7.4, 0, TAU); c.fill(); c.fillStyle = '#3a2c48'; c.beginPath(); c.arc(0, -12.5, 7.6, Math.PI, 0); c.fill(); eyes(1.5, -9); c.strokeStyle = '#e2574c'; c.lineWidth = 4; c.beginPath(); c.moveTo(-6, -3); c.lineTo(6, -3); c.moveTo(-5, -3); c.quadraticCurveTo(-14, -2 + 2 * Math.sin(T * 5), -19, -7 + 3 * Math.sin(T * 5)); c.stroke(); }
+      if (b.kind === 4) { c.fillStyle = '#fbf5ee'; c.beginPath(); c.ellipse(0, 1, 9, 9, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(1, -9, 7.6, 0, TAU); c.fill(); c.beginPath(); c.ellipse(-3, -20, 2.8, 8, -0.15, 0, TAU); c.ellipse(5, -20, 2.8, 8, 0.15, 0, TAU); c.fill(); c.fillStyle = '#f5b4b4'; c.beginPath(); c.ellipse(-3, -20, 1.2, 5, -0.15, 0, TAU); c.ellipse(5, -20, 1.2, 5, 0.15, 0, TAU); c.fill(); eyes(1.5, -9); }
+      c.restore();
+    }
+    star(x, y, T) {
+      if (x < -80 || x > this.vw + 80) return; const c = this.c; c.globalCompositeOperation = 'lighter'; this.spr(this.gStar, x, y, 58 + 6 * Math.sin(T * 3), 0.7); c.globalCompositeOperation = 'source-over'; c.save(); c.translate(x, y + 3 * Math.sin(T * 1.7)); c.rotate(Math.sin(T * 0.8) * 0.25); c.fillStyle = '#fff2c4'; c.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 5 : 17, a = i / 8 * TAU; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); c.restore(); c.strokeStyle = 'rgba(255,236,180,.35)'; c.lineWidth = 1.5; c.setLineDash([4, 9]); c.beginPath(); c.arc(x, y, 30, T * 0.4, T * 0.4 + TAU); c.stroke(); c.setLineDash([]);
+    }
+    cloud(x, y, rx, ry, seed, d) {
+      if (x < -rx * 1.5 || x > this.vw + rx * 1.5) return; const c = this.c, base = mix([112, 128, 178], [236, 178, 170], d); const bl = [[-0.72, 0.2, 0.5], [-0.34, -0.18, 0.72], [0.12, -0.34, 0.86], [0.5, -0.06, 0.68], [0.8, 0.24, 0.38], [0, 0.02, 0.56]];
+      const shape = (dy, col) => { c.fillStyle = col; c.beginPath(); for (const b of bl) { c.moveTo(x + b[0] * rx + b[2] * ry, y + b[1] * ry + dy); c.arc(x + b[0] * rx, y + b[1] * ry + dy, b[2] * ry, 0, TAU); } const l = x - rx * 0.72 - ry * 0.5, r = x + rx * 0.8 + ry * 0.38; c.moveTo(l + ry * 0.32, y + ry * 0.06 + dy); c.roundRect(l, y + ry * 0.06 + dy, r - l, ry * 0.64, ry * 0.32); c.fill(); };
+      shape(8, rgb(mix(base, [18, 24, 60], 0.5), 0.55)); shape(0, rgb(base, 0.97)); c.strokeStyle = rgb(mix(base, [255, 255, 255], 0.55), 0.7); c.lineWidth = 2.6; c.lineCap = 'round'; for (const b of bl.slice(0, 5)) { const px = x + b[0] * rx, py = y + b[1] * ry, r = b[2] * ry; c.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 19 * 5.2 + 2.6, q = r * 0.74 * (1 - i / 26); c.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); } c.stroke(); }
+    }
+    whale(w, cam, T, dt) {
+      const x = w.x - cam; if (x < -260 || x > this.vw + 260) return; const c = this.c, up = w.phase < 1 ? smooth(w.phase) : Math.max(0, 1 - (w.phase - 1) * 0.8), y = SEA + 104 - 58 * up + 5 * Math.sin(T); if (w.phase < 1 && Math.random() < dt * 46) this.P({ x: w.x + (Math.random() - 0.5) * 100, y: y - 20, vy: -70 - Math.random() * 60, life: 1, r: 2 + Math.random() * 5, c: [214, 238, 255], a: 0.7, k: 'ring' });
+      c.save(); c.globalAlpha = 0.5 + 0.28 * up; c.translate(x, y); c.rotate(-0.05 * up); c.fillStyle = '#5f7fc4'; c.beginPath(); c.moveTo(-150, 8); c.bezierCurveTo(-110, -56, 40, -66, 104, -22); c.bezierCurveTo(138, 4, 128, 34, 84, 42); c.bezierCurveTo(10, 56, -90, 44, -150, 8); c.fill(); c.beginPath(); c.moveTo(-140, 6); c.quadraticCurveTo(-190, -10, -206, -44 + 8 * Math.sin(T * 1.4)); c.quadraticCurveTo(-176, -34, -160, -18); c.quadraticCurveTo(-172, 20, -204, 30 + 8 * Math.sin(T * 1.4)); c.quadraticCurveTo(-168, 34, -140, 14); c.fill(); c.fillStyle = '#f2f6ff'; c.beginPath(); c.moveTo(118, 14); c.bezierCurveTo(90, 46, 10, 56, -56, 38); c.bezierCurveTo(0, 34, 70, 26, 118, 14); c.fill(); c.strokeStyle = 'rgba(60,84,140,.6)'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(92 - i * 6, 24 + i * 5); c.quadraticCurveTo(40, 40 + i * 4, -14 - i * 9, 36 + i * 3); c.stroke(); } c.fillStyle = '#fff'; c.beginPath(); c.arc(76, -2, 5, 0, TAU); c.fill(); c.fillStyle = '#18203f'; c.beginPath(); c.arc(77, -2, 2.8, 0, TAU); c.fill(); c.fillStyle = '#4a68ac'; c.beginPath(); c.moveTo(20, 26); c.quadraticCurveTo(10, 66, -26, 70); c.quadraticCurveTo(-18, 44, -8, 28); c.fill(); c.restore();
+      if (w.phase < 1) { c.globalCompositeOperation = 'lighter'; this.spr(this.gWhite, x, SEA - this.sim.height(w.x) + 10, 100, 0.22 * w.phase); c.globalCompositeOperation = 'source-over'; }
+    }
+    whirl(w, cam, T) { const x = w.x - cam; if (x < -w.r || x > this.vw + w.r) return; const c = this.c, y = SEA - this.sim.height(w.x) + 14, k = w.k === undefined ? 1 : w.k; c.save(); c.translate(x, y); c.scale(1, 0.3); c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const r = 16 + i * w.r * 0.105, a = T * (3.4 - i * 0.32) + i * 1.3; c.strokeStyle = `rgba(222,240,255,${(0.75 - i * 0.085) * k})`; c.lineWidth = 7 - i * 0.6; c.beginPath(); c.arc(0, i * 5, r, a, a + 2.5); c.stroke(); c.beginPath(); c.arc(0, i * 5, r, a + Math.PI, a + Math.PI + 2); c.stroke(); } c.fillStyle = `rgba(6,14,42,${0.8 * k})`; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fill(); c.restore(); }
+    wind(s, dt, vw, T) { const c = this.c, a = Math.max(s.windNow, s.windWarn * 0.35); c.strokeStyle = 'rgba(226,238,255,.8)'; c.lineCap = 'round'; for (let i = 0; i < 16; i++) { const sp = 900 + hash(i) * 700, x = vw + 200 - ((T * sp + hash(i + 3) * 3000) % (vw + 600)), y = 90 + hash(i + 8) * 460, l = 90 + hash(i + 2) * 150; c.globalAlpha = a * (0.16 + 0.26 * hash(i + 6)); c.lineWidth = 1.6 + hash(i + 1) * 1.6; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + l * 0.3, y - 12, x + l * 0.7, y + 12, x + l, y); c.stroke(); } c.globalAlpha = 1; }
+    particles(cam, dt) {
+      const c = this.c; this.parts = this.parts.filter(p => (p.t += dt) < p.life); for (const p of this.parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const k = 1 - p.t / p.life, x = p.x - cam; c.globalAlpha = p.a * Math.min(1, k * 2); if (p.k === 'spark') { c.globalCompositeOperation = 'lighter'; c.drawImage(this.gStar, x - p.r * 4, p.y - p.r * 4, p.r * 8, p.r * 8); c.globalCompositeOperation = 'source-over'; } c.fillStyle = rgb(p.c); if (p.k === 'ring') { c.strokeStyle = rgb(p.c); c.lineWidth = 1.6; c.beginPath(); c.arc(x, p.y, p.r, 0, TAU); c.stroke(); } else if (p.k === 'chip') { c.save(); c.translate(x, p.y); c.rotate(p.t * 9 + p.r); c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); c.restore(); } else { c.beginPath(); c.arc(x, p.y, p.r * (p.k === 'spark' ? k : 1), 0, TAU); c.fill(); } } c.globalAlpha = 1;
+    }
+    pointers(s, cam, T, o) {
+      const c = this.c, vw = this.vw; if (!s.running) return;
+      const arrow = (x, y, a, col, k) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); c.fillStyle = col; c.beginPath(); c.moveTo(16, 0); c.lineTo(-7, -11); c.lineTo(-2, 0); c.lineTo(-7, 11); c.fill(); c.restore(); };
+      if (o.arrow) { const k = (T * 0.9) % 1, dir = { right: 0, down: Math.PI / 2, up: -Math.PI / 2 }[o.arrow], dx = Math.cos(dir), dy = Math.sin(dir); for (let i = 0; i < 3; i++) { const q = (k + i / 3) % 1; c.globalAlpha = Math.sin(q * Math.PI); arrow(s.moon.x - cam + dx * (66 + q * 58), s.moon.y + dy * (66 + q * 58), dir, '#ffe9b0', 1.1); } c.globalAlpha = 1; }
+      let li = 0, ri = 0; for (const b of s.boats) if (b.state === 'sea') { const x = b.x - cam; if (x < 10 || x > vw - 10) { const L = x < 10, px = L ? 40 : vw - 40, y = SEA - 150 - (L ? li++ : ri++) * 46; this.lantern(px, y, 0.8, T + b.i, 1); arrow(px + (L ? -24 : 24), y, L ? Math.PI : 0, 'rgba(255,226,160,.95)', 0.7); } }
+      const hx = s.L.harbor - cam; if (hx > vw + 60 && s.boats.some(b => b.state === 'sea')) { c.globalAlpha = 0.55 + 0.25 * Math.sin(T * 3); arrow(vw - 30, SEA - 60, 0, '#ffd9a0', 1); c.globalAlpha = 1; }
+    }
+  }
+  MT.Renderer = Renderer;
+})(window);
+
+(function (G) {
+  const MT = G.MT, { Sim, Renderer, Audio, LEVELS, TEXT, clamp, SEA } = MT, $ = id => document.getElementById(id), KEY = 'moontow.v1';
+  let save = { open: 1, stars: [], boats: [], shards: [], lang: null, mute: false }; try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 隐私模式下没有存档也能玩 */ }
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 同上 */ } };
+  const ask = new URLSearchParams(location.search).get('lang');
+  let lang = TEXT[ask] ? ask : save.lang || ((navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+  const t = k => TEXT[lang][k];
+  const R = new Renderer($('view')), A = new Audio(); A.on = !save.mute;
+  const app = MT.app = { state: 'title', idx: 0, sim: null, cam: 0, px: 0, py: 0, auto: null, speed: 1 };
+  const keys = {}; let acc = 0, last = 0, hintK = '', slowT = 0, moved = 0;
+
+  function load(i) {
+    app.idx = i; const s = app.sim = new Sim(LEVELS[i]); R.setLevel(s, i); app.finale = false; acc = 0; moved = 0;
+    app.cam = clamp(s.moon.x - R.vw * 0.4, 0, Math.max(0, s.W - R.vw)); aim(s.moon.x, s.moon.y); A.key = [0, 2, -3, 0, -5, 2, -3, 0][i]; A.homes = 0; A.hurry = 0;
+    $('dots').innerHTML = '<i id="dgate"></i><i id="dmoon"></i>' + s.boats.map((b, k) => `<i class="db" id="db${k}"></i>`).join(''); $('dgate').style.left = LEVELS[i].harbor / s.W * 100 + '%'; label();
+  }
+  function aim(x, y) { app.px = (x - app.cam) * R.css; app.py = (y + R.oy) * R.css; }
+  function show(id) { document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id)); document.body.classList.toggle('playing', app.state === 'play'); }
+  function label() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'; document.title = lang === 'zh' ? '月亮牵船 Moontow' : 'Moontow';
+    document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); }); $('nname').textContent = `${t('night')[app.idx]}　${t('name')[app.idx]}`;
+    $('begin').textContent = save.open > 1 ? t('resume') : t('begin'); $('bsound').classList.toggle('off', !A.on); $('tpick').style.display = save.open > 1 ? '' : 'none'; hintK = '';
+    ['bsound', 'bpause', 'bagain'].forEach((id, i) => { $(id).title = [t('music'), t('paused'), t('again')][i]; $(id).setAttribute('aria-label', $(id).title); });
+  }
+  function begin(i) {
+    A.start(); A.playing = true; load(i); app.state = 'play'; show(null); app.sim.running = true; $('cardn').textContent = `${t('night')[i]}　${t('name')[i]}`; $('cardl').textContent = t('line')[i];
+    $('cardr').textContent = LEVELS[i].boats.length > 1 ? t('need').replace('{n}', LEVELS[i].need) : ''; const c = $('card'); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
+  }
+  const icon = on => `<svg viewBox="-20 -20 40 40" class="${on ? 'lit' : ''}"><path d="M0-17 4.5-4.5 17 0 4.5 4.5 0 17-4.5 4.5-17 0-4.5-4.5Z"/></svg>`;
+  function finish(r) {
+    app.state = 'result'; $('card').classList.remove('go'); const i = app.idx; const full = r.home === r.total, got = [r.win, r.win && full, r.win && r.stars === 3];
+    if (r.win) { const n = got.filter(Boolean).length; save.stars[i] = Math.max(save.stars[i] || 0, n); save.boats[i] = Math.max(save.boats[i] || 0, r.home); save.shards[i] = Math.max(save.shards[i] || 0, r.stars); save.open = Math.max(save.open, Math.min(LEVELS.length, i + 2)); keep(); }
+    A.event({ type: r.win ? 'win' : 'lose' });
+    setTimeout(() => {
+      if (app.state !== 'result' || app.idx !== i) return;
+      if (r.win && i === LEVELS.length - 1) return ending();
+      $('rtitle').textContent = r.win ? (full ? t('perfect') : t('won')) : (r.dawn ? t('lost') : t('lost2')); $('rrows').innerHTML = [['r1', ''], ['r2', `${r.home}/${r.total}`], ['r3', `${r.stars}/3`]].map((q, k) => `<li class="${got[k] ? 'yes' : ''}">${icon(got[k])}<span>${t(q[0])}</span><b>${q[1]}</b></li>`).join('');
+      $('rnext').style.display = r.win ? '' : 'none'; $('ragain').className = r.win ? 'ghost' : 'main'; show('result');
+    }, app.fast ? 0 : 1300);
+  }
+  function ending() {
+    app.state = 'end'; app.finale = true; const sum = a => a.reduce((x, y) => x + (y || 0), 0); $('etitle').textContent = t('endT'); $('eline').textContent = t('endL');
+    $('estat').textContent = t('endS').replace('{a}', sum(save.boats)).replace('{b}', LEVELS.reduce((x, l) => x + l.boats.length, 0)).replace('{c}', sum(save.shards)).replace('{d}', LEVELS.length * 3); show('end');
+  }
+  function pick() {
+    app.state = 'pick'; $('grid').innerHTML = LEVELS.map((l, i) => { const lock = i >= save.open; return `<button class="nightb" data-i="${i}" ${lock ? 'disabled' : ''} title="${lock ? t('locked') : ''}"><canvas width="88" height="88"></canvas><b>${t('night')[i]}</b><span>${t('name')[i]}</span><em>${[0, 1, 2].map(k => icon((save.stars[i] || 0) > k)).join('')}</em></button>`; }).join('');
+    $('grid').querySelectorAll('canvas').forEach((c, i) => c.getContext('2d').drawImage(R.moonSprite(LEVELS[i].phase), 0, 0, 88, 88)); R.moonSprite(app.sim.L.phase);
+    $('grid').querySelectorAll('button').forEach(b => b.onclick = () => { A.event({ type: 'ui' }); begin(+b.dataset.i); }); show('pick');
+  }
+  function pause(p) { if (p && app.state === 'play') { app.state = 'pause'; show('pause'); } else if (!p && app.state === 'pause') { app.state = 'play'; show(null); } }
+
+  function tick(dt) {
+    const s = app.sim; if (!s) return;
+    if (app.state === 'play' || app.state === 'title' || app.state === 'result' || app.state === 'end') {
+      const kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), ky = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0), top = (MT.MOON_TOP + R.oy) * R.css, bot = (MT.MOON_LOW + R.oy) * R.css;
+      app.px = clamp(app.px + kx * 620 * R.css * dt, 0, innerWidth); if (ky) app.py = clamp(app.py + ky * 420 * R.css * dt, top, bot);
+      let tg = { x: app.cam + app.px / R.css, y: app.py / R.css - R.oy };
+      if (app.state === 'title') { const k = R.time * 0.5; tg = { x: 400 + 110 * Math.sin(k), y: 235 + 60 * Math.sin(k * 1.7) }; }
+      if (app.state === 'end') tg = { x: s.L.harbor + 40, y: 150 };
+      if (app.auto && app.state === 'play') tg = app.auto(s);
+      acc += Math.min(dt, 0.1) * (s.boats.some(b => b.air) && app.state === 'play' ? 0.72 : 1); let n = 0; while (acc >= 1 / 120 && n++ < 14) { s.step(1 / 120, tg); acc -= 1 / 120; } if (n >= 14) acc = 0;
+      for (const e of s.drain()) { R.event(e); if (app.state !== 'title') A.event(e); if (e.type === 'home') A.homes = e.n; if (e.type === 'end' && app.state === 'play') finish(e); if (e.type === 'wind' && s.clock > 4.2) toast(t('wind')); }
+      // 镜头：月亮走到边上才跟
+      const mx = s.moon.x - app.cam, lo = R.vw * 0.3, hi = R.vw * 0.6, ex = mx < lo ? mx - lo : mx > hi ? mx - hi : 0; app.cam = clamp(app.cam + ex * 1.25 * dt, 0, Math.max(0, s.W - R.vw));
+      if (app.finale && Math.random() < dt * 3.2) R.sky.push({ x: app.cam + Math.random() * R.vw, y: SEA + 20, v: 40 + Math.random() * 36, p: Math.random() * 6, s: 0.5 + Math.random() * 0.7 });
+    }
+    hud(s); A.hurry = app.state === 'play' ? clamp((s.clock / s.L.time - 0.7) / 0.3, 0, 1) : 0; A.update(app.state === 'title' ? null : s, dt); R.frame(app.cam, app.state === 'pause' || app.state === 'pick' ? 0 : dt, { arrow: app.arrow, finale: app.finale });
+  }
+  function hud(s) {
+    app.arrow = ''; let hint = '';
+    if (app.state === 'play') {
+      const sea = s.boats.filter(b => b.state === 'sea' && b.woke); if (sea.length) { const x = sea.reduce((p, b) => Math.abs(b.x - s.moon.x) < Math.abs(p.x - s.moon.x) ? b : p).x, h = (s.L.hints || []).find(h => x >= h.x0 && x < h.x1); if (h && s.clock > (app.idx ? 4.2 : 1.5)) { hint = t(h.k); app.arrow = h.a; } }
+      const left = Math.max(0, s.L.time - s.clock); $('clock').textContent = `${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`; $('time').classList.toggle('late', left < 20); $('bar').style.transform = `scaleX(${clamp(left / s.L.time, 0, 1)})`;
+      $('dmoon').style.left = s.moon.x / s.W * 100 + '%'; s.boats.forEach((b, i) => { const e = $('db' + i); e.style.left = b.x / s.W * 100 + '%'; e.className = 'db ' + b.state + (b.woke ? '' : ' nap') + (b.hp < 2 ? ' weak' : ''); }); $('shards').textContent = `${s.starCount}/3`; $('homes').textContent = `${s.home}/${s.boats.length}`;
+    }
+    if (hint !== hintK) { hintK = hint; $('hint').textContent = hint; $('hint').classList.toggle('on', !!hint); }
+  }
+  let toastT; function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1600); }
+
+  addEventListener('resize', () => { R.resize(); if (app.sim) { const sky = R.sky; R.setLevel(app.sim, app.idx); R.sky = sky; app.cam = clamp(app.cam || 0, 0, Math.max(0, app.sim.W - R.vw)); aim(app.sim.moon.x, app.sim.moon.y); } });
+  const move = e => { app.px = e.clientX; app.py = e.clientY - (e.pointerType === 'touch' ? 62 : 0); }; $('view').addEventListener('pointermove', move); $('view').addEventListener('pointerdown', e => { move(e); A.start(); if (app.state === 'title') begin(save.open > 1 ? Math.min(save.open, LEVELS.length) - 1 : 0); });
+  addEventListener('keydown', e => { if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); keys[e.code] = true; if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') pause(app.state === 'play'); if (e.code === 'KeyR' && ['play', 'pause', 'result'].includes(app.state)) begin(app.idx); if (e.code === 'KeyM') $('bsound').click(); if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (app.state === 'title') $('begin').click(); else if (app.state === 'result') ($('rnext').style.display === 'none' ? $('ragain') : $('rnext')).click(); } });
+  addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); A.pause(document.hidden); last = 0; });
+  const on = (id, f) => { $(id).onclick = e => { e.currentTarget.blur(); f(); A.event({ type: 'ui' }); }; };
+  on('begin', () => begin(save.open > 1 ? Math.min(save.open, LEVELS.length) - 1 : 0)); on('tpick', () => { A.start(); pick(); }); on('rnext', () => begin(app.idx + 1)); on('ragain', () => begin(app.idx)); on('rpick', pick); on('pcont', () => pause(false)); on('pagain', () => begin(app.idx)); on('ppick', pick);
+  on('ereplay', () => begin(0)); on('epick', pick); on('bpause', () => pause(app.state === 'play')); on('bagain', () => { if (app.state === 'play') begin(app.idx); }); on('bsound', () => { A.start(); A.mute(A.on); save.mute = !A.on; keep(); label(); });
+  const swap = () => { lang = lang === 'zh' ? 'en' : 'zh'; save.lang = lang; keep(); label(); if (app.state === 'pick') pick(); }; on('blang', swap);
+
+  R.resize(); load(0); show('title'); app.tick = tick; app.begin = begin; app.home = () => { load(0); app.state = 'title'; app.finale = false; app.cam = 0; show('title'); }; app.R = R; app.A = A; app.save = save;
+  let ema = 16, tried = 0, settled = false; requestAnimationFrame(function loop(now) {
+    requestAnimationFrame(loop); if (app.manual) return; const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016; last = now; tick(dt);
+    ema += (dt * 1000 - ema) * 0.05; app.ms = ema; if (settled || document.hidden) return;
+    if (ema > 24) slowT += dt; else slowT = 0;
+    if (slowT > 2.5) { // 电脑慢就降清晰度；降了也没变快，说明不是画面的问题，改回来
+      if (tried && ema > tried * 0.88) { R.q = 1; settled = true; } else { tried = ema; R.q *= 0.75; if (R.q < 0.5) settled = true; } slowT = 0; R.resize();
+    }
+  });
+})(window);
+
+</script>
+</body>
+</html>
